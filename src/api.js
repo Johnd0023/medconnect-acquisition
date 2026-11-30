@@ -471,6 +471,7 @@ export const routes = {
   'POST /api/tasks/:id/done': async ({ params }) => { await q('UPDATE tasks SET done = true WHERE id = $1', [params.id]); return { ok: true }; },
 
   'GET /api/performance': async () => {
+    const s = await getSettings();
     const bySource = await q(`
       WITH e AS (SELECT id, CASE WHEN array_length(sources,1) > 1 THEN 'Both sources' WHEN sources = ARRAY['PM'] THEN 'PracticeMatch only' WHEN sources = ARRAY['Lusha'] THEN 'Lusha only' ELSE 'Other' END AS src FROM employers)
       SELECT e.src,
@@ -499,7 +500,7 @@ export const routes = {
         count(*) FILTER (WHERE EXISTS (SELECT 1 FROM email_events e WHERE e.message_id = m.id AND e.kind IN ('open','click') AND NOT e.machine))::int AS opened,
         count(*) FILTER (WHERE EXISTS (SELECT 1 FROM email_events e WHERE e.message_id = m.id AND e.kind = 'click' AND NOT e.machine))::int AS clicked,
         count(*) FILTER (WHERE EXISTS (SELECT 1 FROM replies r WHERE r.message_id = m.id AND r.category NOT IN ('ooo','bounce')))::int AS replied
-      FROM messages m WHERE m.status = 'sent' AND m.track_token IS NOT NULL GROUP BY m.step ORDER BY m.step`);
+      FROM messages m WHERE m.status = 'sent' AND coalesce(m.open_tracked, m.track_token IS NOT NULL) GROUP BY m.step ORDER BY m.step`);
     const opensDaily = await q(`SELECT d::date AS day,
         (SELECT count(DISTINCT e.message_id) FROM email_events e WHERE e.kind = 'open' AND NOT e.machine AND (e.at AT TIME ZONE $1)::date = d::date)::int AS opens,
         (SELECT count(DISTINCT e.message_id) FROM email_events e WHERE e.kind = 'click' AND NOT e.machine AND (e.at AT TIME ZONE $1)::date = d::date)::int AS clicks
@@ -507,7 +508,7 @@ export const routes = {
     const machine = await one(`SELECT count(*) FILTER (WHERE machine)::int AS machine, count(*)::int AS total FROM email_events`);
     return {
       kpis: Object.fromEntries(Object.entries(k).map(([a, b]) => [a, Number(b)])), bySource, daily, credits: await lusha.creditsUsed(),
-      engagement: { all: await engagement(), week: await engagement(7), byStep, opensDaily, machine },
+      engagement: { all: await engagement(), week: await engagement(7), byStep, opensDaily, machine, opensOn: s.tracking?.opens !== false, clicksOn: s.tracking?.clicks !== false },
       health: await healthHistory(30),
       lusha: await lushaCreditsSummary(),
     };

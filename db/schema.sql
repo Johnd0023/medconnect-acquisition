@@ -304,3 +304,9 @@ CREATE INDEX IF NOT EXISTS sequences_campaign_ix ON sequences (campaign_id) WHER
 INSERT INTO campaigns (slug, name, client) VALUES ('commonspirit', 'CommonSpirit MSA', 'CommonSpirit Health') ON CONFLICT (slug) DO NOTHING;
 ALTER TABLE sequences ADD COLUMN IF NOT EXISTS max_steps int NOT NULL DEFAULT 3;
 ALTER TABLE sequences ADD COLUMN IF NOT EXISTS editing boolean NOT NULL DEFAULT false;
+-- Was the open pixel in this email? (emails sent with open tracking off don't count toward open rates)
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS open_tracked boolean;
+UPDATE messages m SET open_tracked = (m.track_token IS NOT NULL AND (
+    EXISTS (SELECT 1 FROM email_events e WHERE e.message_id = m.id AND e.kind = 'open')
+    OR m.sent_at <= coalesce((SELECT max(m2.sent_at) FROM messages m2 WHERE EXISTS (SELECT 1 FROM email_events e2 WHERE e2.message_id = m2.id AND e2.kind = 'open')), '-infinity')))
+  WHERE m.open_tracked IS NULL;

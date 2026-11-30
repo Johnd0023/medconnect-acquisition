@@ -4,6 +4,7 @@ import dns from 'node:dns/promises';
 import { q, one, kvGet, kvSet, logEvent } from './db.js';
 import { cfg } from './config.js';
 import { engagement } from './tracking.js';
+import { getSettings } from './settings.js';
 
 const SPAM_BLOCK = /(spam|blocked|block list|blocklist|blacklist|reputation|junk|5\.7\.(1|23|26|501|505|506|507|508|509|510|511|512|513|514|515|520|708|750)|policy (violation|reasons)|rejected for policy|message rejected|content filter|denied by policy)/i;
 
@@ -71,7 +72,8 @@ export async function runHealthCheck({ domain = 'medconnectstaffing.com' } = {})
     b.spam_blocks ? `${b.spam_blocks} bounce${b.spam_blocks > 1 ? 's' : ''} mentioned spam, blocking or reputation` : 'None');
   const openRate = eng.tracked ? eng.opened / eng.tracked : 0;
   const replyRate = sent ? rep.replies / sent : 0;
-  add('Sending', 'People are opening your emails', !enough || openRate >= 0.15, !enough ? 10 : openRate >= 0.2 ? 10 : openRate >= 0.1 ? 5 : 0, 10,
+  if ((await getSettings()).tracking?.opens === false && !eng.tracked) add('Sending', 'People are opening your emails', true, 10, 10, 'Open tracking is off, so this isn\'t scored');
+  else add('Sending', 'People are opening your emails', !enough || openRate >= 0.15, !enough ? 10 : openRate >= 0.2 ? 10 : openRate >= 0.1 ? 5 : 0, 10,
     enough ? `${(openRate * 100).toFixed(0)}% opened by a person (machine opens excluded). Very low open rates usually mean the junk folder` : `Not enough sent yet to judge (${sent} of 20)`);
   add('Sending', 'People are replying', !enough || replyRate > 0, !enough ? 10 : replyRate >= 0.02 ? 10 : replyRate > 0 ? 6 : 2, 10,
     enough ? `${rep.replies} replies (${(replyRate * 100).toFixed(1)}%), ${rep.opt_outs} opt-outs` : `Not enough sent yet to judge (${sent} of 20)`);

@@ -465,6 +465,7 @@ async function emailLogCard() {
 function engagementCard(e) {
   const a = e.all, w = e.week; const steps = ["First email", "Follow-up 1", "Follow-up 2"];
   return `<section class="card"><div class="ch"><h2>Opens and clicks</h2><span class="sub">Counted when a person opens or clicks; ${e.machine.machine} automatic opens by security scanners were left out</span></div>
+    ${!e.opensOn || !e.clicksOn ? `<div class="cb"><div class="banner" style="margin:0"><b>${!e.opensOn ? "Open tracking is off" : "Click tracking is off"}</b><span>${!e.opensOn ? "New emails aren't counted here, and the rates below only use emails sent while it was on." : "Brochure clicks in new emails aren't counted."} <a class="btn sm" href="#settings" style="text-decoration:none">Turn it on in Settings</a></span></div></div>` : ""}
     <div class="kpis" style="margin:0;padding:0 16px 8px">
       <div class="kpi"><span class="l">Opened, last 7 days</span><span class="v">${pct(w.opened, w.tracked)}</span><span class="s">${w.opened} of ${w.tracked} emails</span></div>
       <div class="kpi"><span class="l">Brochure clicked, last 7 days</span><span class="v">${pct(w.clicked, w.tracked)}</span><span class="s">${w.clicked} emails</span></div>

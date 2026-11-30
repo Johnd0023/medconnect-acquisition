@@ -255,9 +255,9 @@ async function deliver({ seq, emp, contact, recipients, m, attachments, s, ctx, 
     }
   }
 
-  await q(`INSERT INTO messages (sequence_id, employer_id, contact_id, step, to_email, subject, body, status, error, graph_id, internet_message_id, conversation_id, attachment, track_token)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
-  [seq.id, emp.id, contact.id, seq.step, recipients.map((c) => c.email).join(', '), m.subject, m.body, status, error, result.graphId || null, result.internetMessageId || null, result.conversationId || null, m.attachment, status === 'sent' ? trackToken : null]);
+  await q(`INSERT INTO messages (sequence_id, employer_id, contact_id, step, to_email, subject, body, status, error, graph_id, internet_message_id, conversation_id, attachment, track_token, open_tracked)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+  [seq.id, emp.id, contact.id, seq.step, recipients.map((c) => c.email).join(', '), m.subject, m.body, status, error, result.graphId || null, result.internetMessageId || null, result.conversationId || null, m.attachment, status === 'sent' ? trackToken : null, status === 'sent' && Boolean(m.html) && s.tracking?.opens !== false]);
   if (seq.priority) await q('UPDATE sequences SET priority = 0 WHERE id = $1', [seq.id]);
   await kvSet('next_send_at', new Date(Date.now() + randInt(s.minGapSeconds, s.maxGapSeconds) * 1000).toISOString());
 
