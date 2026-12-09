@@ -30,6 +30,25 @@ function validSession(req) {
 const secure = cfg.appUrl.startsWith('https');
 const cookie = (v, maxAge) => `${COOKIE}=${v}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
 
+// ---------- staff dashboard single sign-on ----------
+// The MedConnect staff dashboard links here with a short-lived signed ticket:
+//   /sso?t=<expiresMs>.<base64url(email)>.<hmac>
+// hmac = HMAC-SHA256(DASHBOARD_SSO_SECRET, "<expiresMs>.<base64url(email)>"), valid ≤ 2 minutes, single use.
+const usedTickets = new Map();
+function validTicket(t) {
+  if (!cfg.dashboardSsoSecret || typeof t !== 'string') return false;
+  const [exp, who, sig] = t.split('.');
+  if (!exp || !who || !sig) return false;
+  const now = Date.now(); const e = Number(exp);
+  if (!(e > now) || e - now > 2 * 60 * 1000) return false;
+  const good = crypto.createHmac('sha256', cfg.dashboardSsoSecret).update(`${exp}.${who}`).digest('base64url');
+  if (sig.length !== good.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(good))) return false;
+  for (const [k, v] of usedTickets) if (v < now) usedTickets.delete(k);
+  if (usedTickets.has(sig)) return false;
+  usedTickets.set(sig, e);
+  return true;
+}
+
 // crude login throttle
 const attempts = new Map();
 function throttled(ip) {
@@ -41,8 +60,8 @@ function throttled(ip) {
 function send(res, status, body, headers = {}) {
   const isJson = typeof body !== 'string';
   res.writeHead(status, { 'Content-Type': isJson ? 'application/json' : 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
-    'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', 'X-Frame-Options': 'DENY',
-    'X-Robots-Tag': 'noindex, nofollow', ...headers });
+    'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin',
+    'X-Robots-Tag': 'noindex, nofollow', 'Content-Security-Policy': `frame-ancestors ${cfg.frameAncestors}`, ...headers });
   res.end(isJson ? JSON.stringify(body) : body);
 }
 async function readBody(req, limit = 5 * 1024 * 1024) {
@@ -135,6 +154,10 @@ const server = http.createServer(async (req, res) => {
         const out = await handleIngest(url.pathname.split('/').pop(), raw ? JSON.parse(raw) : {}, req.headers['x-ingest-token']);
         return send(res, 200, out, cors);
       } catch (e) { return send(res, e.status || 500, { error: e.message }, cors); }
+    }
+    if (url.pathname === '/sso' && req.method === 'GET') {
+      if (!validTicket(url.searchParams.get('t'))) return send(res, 302, '', { Location: '/login' });
+      return send(res, 302, '', { Location: '/', 'Set-Cookie': cookie(makeSession(), 12 * 3600) });
     }
     if (url.pathname === '/login' && req.method === 'GET') return send(res, 200, loginPage());
     if (url.pathname === '/login' && req.method === 'POST') {

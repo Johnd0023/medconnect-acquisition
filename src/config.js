@@ -15,6 +15,10 @@ export const cfg = {
   databaseSsl: env.DATABASE_SSL === 'true',
   adminPassword: env.ADMIN_PASSWORD,
   sessionSecret: env.SESSION_SECRET,
+  // Staff dashboard single sign-on (optional). Same value as the dashboard's ACQUISITION_SSO_SECRET.
+  dashboardSsoSecret: env.DASHBOARD_SSO_SECRET || '',
+  // Sites allowed to show this app inside a frame (the MedConnect staff dashboard).
+  frameAncestors: env.FRAME_ANCESTORS || "'self' https://medconnectstaffing.com https://www.medconnectstaffing.com",
   encryptionKey: env.ENCRYPTION_KEY,              // 32 random bytes, base64 — encrypts the Outlook refresh token
   lushaApiKey: env.LUSHA_API_KEY,
   lushaBaseUrl: (env.LUSHA_BASE_URL || 'https://api.lusha.com').replace(/\/$/, ''),
