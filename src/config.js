@@ -15,8 +15,9 @@ export const cfg = {
   databaseSsl: env.DATABASE_SSL === 'true',
   adminPassword: env.ADMIN_PASSWORD,
   sessionSecret: env.SESSION_SECRET,
-  // Staff dashboard single sign-on (optional). Same value as the dashboard's ACQUISITION_SSO_SECRET.
-  dashboardSsoSecret: env.DASHBOARD_SSO_SECRET || '',
+  // Staff dashboard single sign-on: public half of the dashboard's signing key (not a secret).
+  // Set DASHBOARD_SSO_PUBLIC_KEY='off' to turn dashboard sign-on off.
+  dashboardSsoPublicKey: env.DASHBOARD_SSO_PUBLIC_KEY || '{"kty":"EC","x":"jbTNgJ01E55oeiC9C8Jma2KLTTLn2Fy7GAZbtfkwxAo","y":"TteLgjLNtkJjd70qYCMMiTS7ftGJWovDNXcB5p9TheA","crv":"P-256"}',
   // Sites allowed to show this app inside a frame (the MedConnect staff dashboard).
   frameAncestors: env.FRAME_ANCESTORS || "'self' https://medconnectstaffing.com https://www.medconnectstaffing.com",
   encryptionKey: env.ENCRYPTION_KEY,              // 32 random bytes, base64 — encrypts the Outlook refresh token

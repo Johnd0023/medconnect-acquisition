@@ -31,18 +31,23 @@ const secure = cfg.appUrl.startsWith('https');
 const cookie = (v, maxAge) => `${COOKIE}=${v}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
 
 // ---------- staff dashboard single sign-on ----------
-// The MedConnect staff dashboard links here with a short-lived signed ticket:
-//   /sso?t=<expiresMs>.<base64url(email)>.<hmac>
-// hmac = HMAC-SHA256(DASHBOARD_SSO_SECRET, "<expiresMs>.<base64url(email)>"), valid ≤ 2 minutes, single use.
+// The MedConnect staff dashboard (admins only) links here with a short-lived signed ticket:
+//   /sso?t=<expiresMs>.<base64url(email)>.<base64url(ECDSA P-256 signature)>
+// signed with the dashboard's private key; checked here with its public key. Valid ≤ 2 minutes, single use.
+const ssoKey = (() => {
+  try { return cfg.dashboardSsoPublicKey && cfg.dashboardSsoPublicKey !== 'off' ? crypto.createPublicKey({ key: JSON.parse(cfg.dashboardSsoPublicKey), format: 'jwk' }) : null; }
+  catch { console.error('DASHBOARD_SSO_PUBLIC_KEY is not a valid key; dashboard sign-on is off'); return null; }
+})();
 const usedTickets = new Map();
 function validTicket(t) {
-  if (!cfg.dashboardSsoSecret || typeof t !== 'string') return false;
+  if (!ssoKey || typeof t !== 'string') return false;
   const [exp, who, sig] = t.split('.');
   if (!exp || !who || !sig) return false;
   const now = Date.now(); const e = Number(exp);
   if (!(e > now) || e - now > 2 * 60 * 1000) return false;
-  const good = crypto.createHmac('sha256', cfg.dashboardSsoSecret).update(`${exp}.${who}`).digest('base64url');
-  if (sig.length !== good.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(good))) return false;
+  let ok = false;
+  try { ok = crypto.verify('sha256', Buffer.from(`${exp}.${who}`), { key: ssoKey, dsaEncoding: 'ieee-p1363' }, Buffer.from(sig, 'base64url')); } catch { ok = false; }
+  if (!ok) return false;
   for (const [k, v] of usedTickets) if (v < now) usedTickets.delete(k);
   if (usedTickets.has(sig)) return false;
   usedTickets.set(sig, e);
