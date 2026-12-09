@@ -181,12 +181,37 @@ input[type=checkbox],input[type=radio]{accent-color:var(--accent)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 .clock .btn{display:block;text-align:center}
 details summary{list-style:revert}
+
+/* Black theme matching medconnectstaffing.com and the staff dashboard
+   (site: bg #0B0D11, panel #151a21, line #252c36, ink #F3F6F8, mute #9aa6b2, blue #1AB7EA). */
+:root{
+  --bg:#0b0d11; --surface:#151a21; --sunk:#0f1115; --ink:#f3f6f8; --muted:#9aa6b2; --line:#252c36;
+  --accent-soft:rgba(26,183,234,.14); --brand-blue:#1ab7ea;
+  --sidebar:#08090c; --sidebar-2:#1a1f27; --sidebar-ink:#f3f6f8; --sidebar-muted:#9aa6b2;
+  --good:#4ade80; --good-soft:rgba(34,197,94,.14); --warn:#fbbf24; --warn-soft:rgba(245,158,11,.13); --bad:#f87171; --bad-soft:rgba(239,68,68,.14);
+  --pm:#c4b5fd; --pm-soft:rgba(139,92,246,.18); --lu:#7dd3fc; --lu-soft:rgba(26,183,234,.16);
+  color-scheme:dark;
+}
+.rail{border-right:1px solid var(--line)}
+.brand .chip{background:transparent;padding:4px 4px 2px;justify-content:flex-start}
+.banner{border-color:rgba(245,158,11,.35)}
+.head.hero{background:linear-gradient(135deg,#151a21,#0f1115);border:1px solid var(--line)}
+.head.hero .btn{border-color:#343c48}
+.tab[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}
+.card,.kpi{box-shadow:0 1px 2px rgba(0,0,0,.4)}
+.scrim{background:rgba(0,0,0,.6)}
+.drawer{box-shadow:-12px 0 40px rgba(0,0,0,.6)}
+.toast{background:#f3f6f8;color:#0b0d11}
+/* Email previews stay white, the way recipients see them. */
+.email.rich,.email[style*="background:#fff"]{color:#0f1115;border-color:#dde0e5}
+.email.rich .subj{border-bottom-color:#dde0e5}
+.email.rich a,.email[style*="background:#fff"] a{color:#0097d7}
 </style>
 </head>
 <body>
 <div class="app">
   <aside class="rail">
-    <div class="brand"><div class="chip"><img src="/logo.png" alt="MedConnect, a healthcare staffing company" width="190" height="38"></div><span>Client Acquisition</span></div>
+    <div class="brand"><div class="chip"><img src="/logo-white.png" alt="MedConnect, a healthcare staffing company" width="190" height="38"></div><span>Client Acquisition</span></div>
     <nav class="nav" id="nav"></nav>
     <div class="clock" id="clock"></div>
   </aside>
@@ -705,8 +730,8 @@ async function renderCampaign() {
   const qq = C.q.trim().toLowerCase();
   const rows = d.rows.filter((r) => r.stage === C.tab && (!qq || [r.name, r.email, r.entity, r.title, ...r.openings.map((o) => `${o.specialty} ${o.role} ${o.city} ${o.state}`)].join(" ").toLowerCase().includes(qq)));
   const tiles = CSTAGES.map(([k, l, s]) => `<button class="kpi" data-ctab="${k}" aria-pressed="${C.tab === k}" style="text-align:left;cursor:pointer;font:inherit;${C.tab === k ? "outline:2px solid var(--accent);" : ""}"><span class="l">${l}</span><span class="v">${k === "setup" ? "⚙" : k === "emails" ? "✉" : cnt[k] ?? 0}</span><span class="s">${s}</span></button>`).join("");
-  const warn = [!d.outlookConnected ? '<div class="banner" style="background:var(--warn-soft,#fff7e6);border:1px solid #f3d9a4;border-radius:10px;padding:10px 14px">Outlook isn\'t connected, so earlier emails can\'t be checked. Connect it in Settings → Integrations.</div>' : "",
-    !camp.active ? '<div style="background:#fdecec;border:1px solid #f5c2c2;border-radius:10px;padding:10px 14px"><b>Campaign paused.</b> Approved emails wait here until you resume it.</div>' : ""].join("");
+  const warn = [!d.outlookConnected ? '<div class="banner" style="background:var(--warn-soft,#fff7e6);border:1px solid rgba(245,158,11,.35);border-radius:10px;padding:10px 14px">Outlook isn\'t connected, so earlier emails can\'t be checked. Connect it in Settings → Integrations.</div>' : "",
+    !camp.active ? '<div style="background:var(--bad-soft);border:1px solid rgba(239,68,68,.35);border-radius:10px;padding:10px 14px"><b>Campaign paused.</b> Approved emails wait here until you resume it.</div>' : ""].join("");
   let body = "";
   const searchBox = `<input type="text" id="campq" placeholder="Search name, email, entity or specialty" value="${esc(C.q)}" style="max-width:320px">`;
   if (C.tab === "review") {
