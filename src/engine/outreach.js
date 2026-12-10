@@ -46,13 +46,17 @@ export async function enroll(employerId, { by = 'owner' } = {}) {
   const ctx = await loadContext();
   const r = await requalify(employerId, ctx);
   if (!r) throw new Error('Employer not found');
-  if (r.bucket !== 'ready') throw new Error(`Not ready for outreach: ${r.reasons.join('; ') || r.status}`);
+  // A client already in outreach may add newly ticked contacts; anything else must be Ready.
+  const addingToOutreach = r.bucket === 'outreach' && !['protected', 'excluded', 'suppressed'].includes(r.status) && r.employer.decision !== 'suppressed';
+  if (r.bucket !== 'ready' && !addingToOutreach) throw new Error(`Not ready for outreach: ${r.reasons.join('; ') || r.status}`);
+  const running = new Set((await q(`SELECT contact_id, cc_contact_ids FROM sequences WHERE employer_id = $1 AND status IN ('active', 'paused')`, [employerId]))
+    .flatMap((x) => [x.contact_id, ...(x.cc_contact_ids || [])]));
   const guard = protectedRecipientMatch({ employer: r.employer, contacts: r.contacts, openings: r.openings }, ctx);
   if (guard) throw new Error(`Protected client "${guard}": outreach is not allowed`);
   const recontact = r.employer.decision === 'recontact';
   const fresh = [];
   const skipped = [];
-  for (const c of r.selected) {
+  for (const c of r.selected.filter((x) => !running.has(x.id))) {
     const prior = await alreadyContacted(c);
     if (prior && !recontact) skipped.push(`${c.email} (already contacted for ${prior.name})`);
     else fresh.push(c);

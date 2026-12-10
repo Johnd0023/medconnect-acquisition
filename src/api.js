@@ -294,17 +294,18 @@ export const routes = {
     const bro = {}; for (const st of [0, 1, 2]) bro[st] = await brochureFor(st, s, { lineOnly: true });
     const running = seqs.filter((x) => x.status === 'active' || x.status === 'paused');
     const group = (list) => { const n = list.map((c) => c.first_name).filter(Boolean); return n.length === list.length ? (n.length === 2 ? n.join(' and ') : `${n.slice(0, -1).join(', ')} and ${n.at(-1)}`) : 'there'; };
-    if (running.length) {
+    {
       for (const sq of running) {
         const list = [sq.contact_id, ...(sq.cc_contact_ids || [])].map((id) => contacts.find((c) => c.id === id)).filter(Boolean);
         const who = list.length > 1 ? { ...list[0], email: null, first_name: group(list) } : list[0];
         previews.push({ to: list.map((c) => c.email).join(', '), names: list.map(name).join(', '), status: sq.status, nextAt: sq.next_at, stopReason: sq.stop_reason, ...compose(e, who, openings, sq.step, s, bro[sq.step]) });
       }
-    } else if (selected.length) {
-      const fresh = selected.filter((c) => !inSeq.has(c.id));
-      if (mode === 'together' && fresh.length > 1) previews.push({ to: fresh.map((c) => c.email).join(', '), names: fresh.map(name).join(', '), ...compose(e, { ...fresh[0], email: null, first_name: group(fresh) }, openings, 0, s, bro[0]) });
-      else for (const c of (mode === 'single' ? fresh.slice(0, 1) : fresh)) previews.push({ to: c.email, names: name(c), ...compose(e, c, openings, 0, s, bro[0]) });
     }
+    // Ticked contacts with no sequence yet: what their first email will say.
+    const fresh = selected.filter((c) => !inSeq.has(c.id) && c.email);
+    const queued = running.length ? 'queued' : null;
+    if (mode === 'together' && fresh.length > 1) previews.push({ to: fresh.map((c) => c.email).join(', '), names: fresh.map(name).join(', '), queued, ...compose(e, { ...fresh[0], email: null, first_name: group(fresh) }, openings, 0, s, bro[0]) });
+    else if (!(mode === 'single' && running.length)) for (const c of (mode === 'single' ? fresh.slice(0, 1) : fresh)) previews.push({ to: c.email, names: name(c), queued, ...compose(e, c, openings, 0, s, bro[0]) });
     const preview = previews[0] || null;
     return {
       employer: { ...e, notes: e.notes },
@@ -320,6 +321,22 @@ export const routes = {
         return { ...c, usable, unusableReason: why, selected: selected.some((x) => x.id === c.id), inSequence: inSeq.has(c.id) ? inSeq.get(c.id).status : null, postings };
       }),
     };
+  },
+
+  // Preview the email one contact gets: their next email if they are in a sequence, otherwise email one.
+  'GET /api/employers/:id/contacts/:cid/preview': async ({ params }) => {
+    const e = await one('SELECT * FROM employers WHERE id = $1', [Number(params.id)]);
+    if (!e) throw httpError(404, 'Employer not found');
+    const c = await one('SELECT * FROM contacts WHERE id = $1 AND employer_id = $2', [Number(params.cid), e.id]);
+    if (!c) throw httpError(404, 'Contact not found');
+    const s = await getSettings();
+    const openings = await q('SELECT * FROM openings WHERE employer_id = $1', [e.id]);
+    const sq = await one(`SELECT step, status, next_at FROM sequences WHERE employer_id = $1 AND $2 = ANY(contact_id || coalesce(cc_contact_ids, '{}'::int[]))
+                          ORDER BY started_at DESC LIMIT 1`, [e.id, c.id]);
+    const step = sq && ['active', 'paused'].includes(sq.status) ? sq.step : 0;
+    const done = sq && !['active', 'paused'].includes(sq.status);
+    return { contactId: c.id, step, status: sq?.status || null, nextAt: sq?.next_at || null, finished: !!done,
+      ...compose(e, c, openings, step, s, await brochureFor(step, s, { lineOnly: true })) };
   },
 
   'GET /api/employers/:id/draft': async ({ params, query }) => {
