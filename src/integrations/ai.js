@@ -40,3 +40,34 @@ export async function classifyReply({ subject, text }) {
     return r && cats.includes(r.category) ? r : null;
   } catch { return null; }
 }
+
+/**
+ * Ask for a JSON answer, optionally letting the model search the web.
+ * Returns the parsed JSON (object or array) or throws.
+ */
+export async function askJson(system, user, { model = cfg.anthropicModel, webSearch = 0, maxTokens = 4000 } = {}) {
+  if (!cfg.anthropicApiKey) throw new Error('ANTHROPIC_API_KEY is not set on Railway');
+  const tools = webSearch ? [{ type: 'web_search_20250305', name: 'web_search', max_uses: webSearch }] : undefined;
+  const messages = [{ role: 'user', content: user }];
+  let text = '';
+  for (let turn = 0; turn < 4; turn++) {
+    let res;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'x-api-key': cfg.anthropicApiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+        body: JSON.stringify({ model, max_tokens: maxTokens, system, messages, ...(tools ? { tools } : {}) }),
+      });
+      if (res.status !== 429 && res.status !== 529 && res.status < 500) break;
+      await new Promise((r) => setTimeout(r, 4000 * (attempt + 1)));
+    }
+    if (!res.ok) throw new Error(`AI request failed: ${res.status} ${(await res.text()).slice(0, 200)}`);
+    const json = await res.json();
+    text += (json.content || []).filter((c) => c.type === 'text').map((c) => c.text).join('');
+    if (json.stop_reason !== 'pause_turn') break;
+    messages.push({ role: 'assistant', content: json.content });
+  }
+  const m = text.match(/```(?:json)?\s*([\s\S]*?)```/) || text.match(/(\[[\s\S]*\]|\{[\s\S]*\})/);
+  if (!m) throw new Error('AI answer had no JSON');
+  return JSON.parse(m[1]);
+}

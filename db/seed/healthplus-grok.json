@@ -1,0 +1,1962 @@
+{
+ "competitor": {
+  "name": "Health Plus Staffing",
+  "url": "https://healthplusstaffing.com/jobs/"
+ },
+ "source": "Grok research, Dec 9 2026",
+ "evidence": {
+  "Colquitt Regional Medical Center": "13 consecutive specialist postings; Colquitt Regional's own physician-opportunities page lists the same roles with the same details. Physician recruiter (public): 229-502-9628.",
+  "UHS": "Each market's role matches a UHS careers posting. Several UHS pages say 'Open To Agency? No', so approach each facility's in-house physician recruiter.",
+  "Covenant Health": "6 match Covenant's own opportunity pages (Claiborne, Cumberland, Morristown-Hamblen, Methodist Oak Ridge, LeConte); the other 6 use the same template. Main line (public): (865) 373-1000.",
+  "PACE by IIH": "IIH's own postings match pay exactly, down to the same $500 yearly license/CE allowance; a new Stockton center is ramping up.",
+  "The Iowa Clinic": "Exact title matches on The Iowa Clinic's Jobvite board.",
+  "VIPcare": "VIPcare runs senior primary care clinics in these cities, but no VIPcare posting with the same wording was found. Confirm before pitching.",
+  "Medical Center Clinic, Pensacola": "Physician-led multispecialty group; its careers pages advertise matching roles in Pensacola."
+ },
+ "jobs": [
+  {
+   "posted": "12/04",
+   "title": "Nail Tech Wanted \u2013 $1,200\u2013$1,500+/Week | Busy Salon, Fair Walk-Ins | Se Busca T\u00e9cnico/a de U\u00f1as",
+   "location": "Miami Florida",
+   "type": "Full-time",
+   "pay": "$1,200\u2013$1,500+/Week",
+   "client": "Ania Nail Bar and Lash (not healthcare)",
+   "confidence": "High"
+  },
+  {
+   "posted": "12/03",
+   "title": "Urgent Care Nurse Practitioner / Physician Assistant \u2013 Southern Connecticut",
+   "location": "Branford CT",
+   "type": "Full-time",
+   "pay": null,
+   "client": "PhysicianOne Urgent Care",
+   "confidence": "High"
+  },
+  {
+   "posted": "12/03",
+   "title": "Hematologist-Oncologist (MD/DO) \u2013 $700K Income Guarantee | $200K Signing Incentive | Shareholder Track",
+   "location": "West Des Moines Iowa",
+   "type": "Full-time",
+   "pay": "$700K guarantee",
+   "client": "The Iowa Clinic",
+   "confidence": "High"
+  },
+  {
+   "posted": "12/03",
+   "title": "Gynecologic Oncologist (MD/DO) \u2013 Limited Call | da Vinci Xi Robotics | Generous Signing Incentive",
+   "location": "West Des Moines Iowa",
+   "type": "Full-time",
+   "pay": null,
+   "client": "The Iowa Clinic",
+   "confidence": "High"
+  },
+  {
+   "posted": "12/03",
+   "title": "Gynecologic Oncologist (MD/DO) \u2013 Limited Call | da Vinci Xi Robotics | Generous Signing Incentive",
+   "location": "Des Moines Iowa",
+   "type": "Full-time",
+   "pay": null,
+   "client": "The Iowa Clinic",
+   "confidence": "High"
+  },
+  {
+   "posted": "12/02",
+   "title": "Orthopedic Hand Surgeon \u2013 $650K Income Guarantee | $200K Signing Incentive | NO CALL",
+   "location": "Ankeny Iowa",
+   "type": "Full-time",
+   "pay": "$650K",
+   "client": "The Iowa Clinic",
+   "confidence": "High"
+  },
+  {
+   "posted": "12/02",
+   "title": "Orthopedic Hand Surgeon \u2013 $650K Income Guarantee | $200K Signing Incentive | NO CALL",
+   "location": "Waukee Iowa",
+   "type": "Full-time",
+   "pay": "$650K",
+   "client": "The Iowa Clinic",
+   "confidence": "High"
+  },
+  {
+   "posted": "12/02",
+   "title": "Orthopedic Hand Surgeon \u2013 $650K Income Guarantee | $200K Signing Incentive | NO CALL",
+   "location": "West Des Moines Iowa",
+   "type": "Full-time",
+   "pay": "$650K",
+   "client": "The Iowa Clinic",
+   "confidence": "High"
+  },
+  {
+   "posted": "12/01",
+   "title": "Pediatrician needed in Desert Hot Springs, CA",
+   "location": "Desert Hot Springs CA",
+   "type": "Full-time",
+   "pay": null,
+   "client": "DAP Health",
+   "confidence": "High"
+  },
+  {
+   "posted": "12/01",
+   "title": "OBGYN needed in Palm Springs, CA",
+   "location": "Palm Springs CA",
+   "type": "Full-time",
+   "pay": "$340,000\u2013$360,000",
+   "client": "DAP Health",
+   "confidence": "High"
+  },
+  {
+   "posted": "12/01",
+   "title": "Family Medicine Physician needed in Palm Springs, CA",
+   "location": "Palm Springs CA",
+   "type": "Full-time",
+   "pay": "$300,000\u2013$315,000",
+   "client": "DAP Health",
+   "confidence": "High"
+  },
+  {
+   "posted": "12/01",
+   "title": "Internal Medicine Physician needed for outpatient clinic in Palm Springs, CA",
+   "location": "Palm Springs CA",
+   "type": "Full-time",
+   "pay": "$300,000\u2013$315,000",
+   "client": "DAP Health",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/30",
+   "title": "Certified Nurse Midwife needed in San Diego, CA",
+   "location": "San Diego CA",
+   "type": "Full-time",
+   "pay": "$170,000\u2013$178,000",
+   "client": "DAP Health (El Cajon)",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "11/30",
+   "title": "Dental Hygienist \u2013 Appleton, WI",
+   "location": "Appleton Wisconsin",
+   "type": "Full-time",
+   "pay": "$38\u2013$60 per hour",
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "11/30",
+   "title": "Pain Management Physician needed in Lake Worth, FL",
+   "location": "Lake Worth FL",
+   "type": "Full-time",
+   "pay": "$250\u2013$300 per hour",
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "11/30",
+   "title": "Remote Healthcare Recruiter | Commission-Only, Uncapped | $120K+ Year-One Earners",
+   "location": "Orlando Florida",
+   "type": "Full-time",
+   "pay": "$120K+",
+   "client": "Health Plus Staffing itself (internal hiring)",
+   "confidence": "n/a"
+  },
+  {
+   "posted": "11/29",
+   "title": "Remote Dental Recruiter (Full-Desk) | Commission-Only | $120K+ Year-One Potential",
+   "location": "Orlando Florida",
+   "type": "Full-time",
+   "pay": "$120K+",
+   "client": "Health Plus Staffing itself (internal hiring)",
+   "confidence": "n/a"
+  },
+  {
+   "posted": "11/29",
+   "title": "OB/GYN Physician (MD/DO) \u2013 1:5 Call | Up to $140K Residency Incentive | Loan Forgiveness",
+   "location": "Sevierville Tennessee",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Covenant Health (East TN)",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/29",
+   "title": "OB/GYN Physician (MD/DO) \u2013 Half-Day Fridays | 1:4 Call | Student Loan Forgiveness",
+   "location": "\u2014",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Covenant Health (East TN)",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/28",
+   "title": "OB/GYN Physician (MD/DO) \u2013 Midwife Support | 1:4 Call | Up to $140K Residency Incentive",
+   "location": "Clinton TN",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Likely Covenant Health (East TN)",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "11/28",
+   "title": "OB/GYN Physician (MD/DO) \u2013 $300K\u2013$400K + Bonus | Outpatient No-Call Option",
+   "location": "Clinton TN",
+   "type": "Full-time",
+   "pay": "$300K\u2013$400K",
+   "client": "Likely Covenant Health (East TN)",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "11/28",
+   "title": "OB/GYN Physician (MD/DO) \u2013 Base Salary + Productivity Bonus | Up to $140K Residency Incentive",
+   "location": "Crossville Tennessee",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Covenant Health (East TN)",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/28",
+   "title": "OB/GYN Physician (MD/DO) \u2013 1:11 Call | 3-Year Partnership Track | Dedicated Surgical Day",
+   "location": "Knoxville Tennessee",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Likely Covenant Health (East TN)",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "11/27",
+   "title": "OB/GYN Physician (MD/DO) \u2013 $400K Base Salary + Bonus | 1:11 Call | Robotic Surgery",
+   "location": "Knoxville Tennessee",
+   "type": "Full-time",
+   "pay": "$400K Base",
+   "client": "Likely Covenant Health (East TN)",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "11/27",
+   "title": "Urologist (MD/DO) \u2013 Competitive Salary + RVU Bonus | Student Loan Forgiveness",
+   "location": "Oak Ridge Tennessee",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Likely Covenant Health (East TN)",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "11/27",
+   "title": "Urologist (MD/DO) \u2013 High Income Potential | Established Practice | No After-Hours Clinic Call",
+   "location": "Morristown Tennessee",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Covenant Health (East TN)",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/26",
+   "title": "Urologist (MD/DO) \u2013 High Income Potential | Established Practice | Student Loan Forgiveness",
+   "location": "Crossville Tennessee",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Covenant Health (East TN)",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/26",
+   "title": "Urologist (MD/DO) \u2013 Base Salary + RVU Bonus | Sign-On Bonus & Student Loan Assistance",
+   "location": "Knoxville Tennessee",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Likely Covenant Health (East TN)",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "11/26",
+   "title": "Primary Care Physician (MD/DO) \u2013 Outpatient Only | Student Loan Forgiveness Eligible",
+   "location": "New Tazewell Tennessee",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Covenant Health (East TN)",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/24",
+   "title": "General Dentist with Pediatric Experience / Pediatric Dentist 30 mins from Atlanta, GA",
+   "location": "Atlanta GA",
+   "type": "Full-time",
+   "pay": "$200K\u2013$350K+",
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "11/23",
+   "title": "Primary Care Physician \u2013 Pembroke Pines, FL",
+   "location": "Pembroke Pines FL",
+   "type": "Full-time",
+   "pay": "$240,000\u2013$250,000/yr",
+   "client": "MyCare Medical Group",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/19",
+   "title": "Urgent Care Physician needed in Chicago, IL \u2013 Top Pay + Benefits (Part-Time)",
+   "location": "Chicago IL",
+   "type": "Full-time",
+   "pay": "$175 per hour",
+   "client": "Unconfirmed \u2013 Chicagoland urgent care org",
+   "confidence": "Low"
+  },
+  {
+   "posted": "11/19",
+   "title": "Urgent Care Physician needed in Chicago, IL \u2013 Top Pay + Full Benefits",
+   "location": "Chicago IL",
+   "type": "Full-time",
+   "pay": "$300,000\u2013$325,000",
+   "client": "Unconfirmed \u2013 Chicagoland urgent care org",
+   "confidence": "Low"
+  },
+  {
+   "posted": "11/24",
+   "title": "Wound Care Physician (MD/DO) \u2013 Outpatient Wound Care",
+   "location": "San Antonio TX",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Gonzaba Medical Group",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/23",
+   "title": "Family Medicine Physician (MD/DO) \u2013 Primary Care",
+   "location": "San Antonio TX",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Gonzaba Medical Group",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/23",
+   "title": "Internal Medicine Physician (MD/DO) \u2013 Primary Care / Value-Based Medicine",
+   "location": "San Antonio TX",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Gonzaba Medical Group",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/18",
+   "title": "Nurse Practitioner (NP) \u2013 Primary Care / PACE Program \u2013 Fresno CA",
+   "location": "Fresno California",
+   "type": "Full-time",
+   "pay": "$140,000\u2013$160,000/yr",
+   "client": "PACE by IIH (Innovative Integrated Health)",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/21",
+   "title": "Occupational Therapist (OT) \u2013 PACE Program \u2013 Stockton CA",
+   "location": "Stockton California",
+   "type": "Full-time",
+   "pay": "$52\u2013$61 per Hour",
+   "client": "PACE by IIH (Innovative Integrated Health)",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/18",
+   "title": "Registered Dietitian (RD) \u2013 PACE Program \u2013 Stockton CA",
+   "location": "Stockton California",
+   "type": "Full-time",
+   "pay": "$41\u2013$47 per Hour",
+   "client": "PACE by IIH (Innovative Integrated Health)",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/18",
+   "title": "General Dentist \u2013 Full-Time or Part-Time",
+   "location": "Lakeport California",
+   "type": "Full-time",
+   "pay": "$184,000\u2013$192,800/yr",
+   "client": "MCHC Health Centers",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/18",
+   "title": "General Dentist \u2013 Full-Time or Part-Time",
+   "location": "Willits California",
+   "type": "Full-time",
+   "pay": "$184,000\u2013$192,800/yr",
+   "client": "MCHC Health Centers",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/21",
+   "title": "Chiropractor needed \u2013 San Antonio, TX",
+   "location": "San Antonio TX",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Gonzaba Medical Group",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/17",
+   "title": "Primary Care Physician needed in West Palm Beach, FL",
+   "location": "West Palm Beach FL",
+   "type": "Full-time",
+   "pay": "$240k-$250k base",
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "11/18",
+   "title": "General Dentist \u2013 Pediatric Focus \u2013 Full time or Part time",
+   "location": "Ukiah California",
+   "type": "Full-time",
+   "pay": "$184,000\u2013$192,800/yr",
+   "client": "MCHC Health Centers",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/18",
+   "title": "General Dentist \u2013 Full-Time or Part-Time",
+   "location": "Ukiah California",
+   "type": "Full-time",
+   "pay": "$184,000\u2013$192,800/yr",
+   "client": "MCHC Health Centers",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/18",
+   "title": "Primary Care Physician \u2013 Outpatient \u2013 Geriatrics",
+   "location": "Clearwater FL",
+   "type": "Full-time",
+   "pay": null,
+   "client": "VIPcare (senior primary care)",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "11/17",
+   "title": "Primary Care Physician \u2013 Outpatient \u2013 Geriatrics",
+   "location": "Milton FL",
+   "type": "Full-time",
+   "pay": null,
+   "client": "VIPcare (senior primary care)",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "11/18",
+   "title": "Primary Care Physician \u2013 Outpatient \u2013 Geriatrics",
+   "location": "Largo FL",
+   "type": "Full-time",
+   "pay": null,
+   "client": "VIPcare (senior primary care)",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "11/18",
+   "title": "Primary Care Physician \u2013 Outpatient \u2013 Geriatrics",
+   "location": "Seminole FL",
+   "type": "Full-time",
+   "pay": null,
+   "client": "VIPcare (senior primary care)",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "11/18",
+   "title": "Primary Care Physician \u2013 Outpatient \u2013 Geriatrics",
+   "location": "Saint Petersburg FL",
+   "type": "Full-time",
+   "pay": null,
+   "client": "VIPcare (senior primary care)",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "11/18",
+   "title": "Primary Care Physician \u2013 Outpatient \u2013 Geriatrics",
+   "location": "South Pasadena FL",
+   "type": "Full-time",
+   "pay": null,
+   "client": "VIPcare (senior primary care)",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "11/17",
+   "title": "Primary Care Physician \u2013 Outpatient \u2013 Geriatrics",
+   "location": "Valrico FL",
+   "type": "Full-time",
+   "pay": null,
+   "client": "VIPcare (senior primary care)",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "11/17",
+   "title": "Primary Care Physician \u2013 Geriatrics \u2013 Outpatient",
+   "location": "Hoover Alabama",
+   "type": "Full-time",
+   "pay": null,
+   "client": "VIPcare (senior primary care)",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "11/17",
+   "title": "Primary Care Physician \u2013 Outpatient \u2013 Geriatrics",
+   "location": "Clermont FL",
+   "type": "Full-time",
+   "pay": null,
+   "client": "VIPcare (senior primary care)",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "11/17",
+   "title": "Primary Care Physician needed in Winter Haven, FL",
+   "location": "Winter Haven FL",
+   "type": "Full-time",
+   "pay": null,
+   "client": "VIPcare (senior primary care)",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "11/16",
+   "title": "Neurology Residency Program Director \u2013 Temecula, CA",
+   "location": "Temecula CA",
+   "type": "Full-time",
+   "pay": null,
+   "client": "UHS \u2013 Temecula Valley Hospital",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/16",
+   "title": "Noninvasive Cardiologist \u2013 Washington, DC",
+   "location": "Washington DC",
+   "type": "Full-time",
+   "pay": null,
+   "client": "UHS \u2013 George Washington University Hospital",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/16",
+   "title": "Gastroenterologist \u2013 Laredo, TX",
+   "location": "Laredo TX",
+   "type": "Full-time",
+   "pay": null,
+   "client": "UHS \u2013 Laredo Physicians Group",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/16",
+   "title": "Interventional Cardiologist \u2013 McAllen / Edinburg, TX",
+   "location": "McAllen TX",
+   "type": "Full-time",
+   "pay": null,
+   "client": "UHS \u2013 South Texas Health System",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/16",
+   "title": "Inpatient Neurologist \u2013 McAllen / Edinburg, TX",
+   "location": "McAllen TX",
+   "type": "Full-time",
+   "pay": null,
+   "client": "UHS \u2013 South Texas Health System",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/15",
+   "title": "Gastroenterologist \u2013 Murrieta / Temecula, CA",
+   "location": "Murrieta CA",
+   "type": "Full-time",
+   "pay": null,
+   "client": "UHS \u2013 Southwest Healthcare Rancho Springs (GI practice)",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/15",
+   "title": "Diagnostic Radiologist \u2013 Wellington, FL",
+   "location": "Wellington FL",
+   "type": "Full-time",
+   "pay": null,
+   "client": "UHS \u2013 Wellington Regional Medical Center",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/15",
+   "title": "Interventional Cardiologist \u2013 Aiken, SC",
+   "location": "Aiken SC",
+   "type": "Full-time",
+   "pay": null,
+   "client": "UHS \u2013 Aiken Regional Medical Centers (area cardiology group)",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "11/15",
+   "title": "Urologist \u2013 Denison, TX",
+   "location": "Denison TX",
+   "type": "Full-time",
+   "pay": null,
+   "client": "UHS \u2013 Texoma Medical Center",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/14",
+   "title": "Otolaryngologist (ENT) \u2013 Enid, OK",
+   "location": "Enid OK",
+   "type": "Full-time",
+   "pay": null,
+   "client": "UHS \u2013 St. Mary's Regional Medical Center",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/14",
+   "title": "OB/GYN Physician \u2013 Denison, TX",
+   "location": "Denison TX",
+   "type": "Full-time",
+   "pay": null,
+   "client": "UHS \u2013 Texoma Medical Center",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/14",
+   "title": "Neurologist \u2013 Enid, OK",
+   "location": "Enid OK",
+   "type": "Full-time",
+   "pay": null,
+   "client": "UHS \u2013 St. Mary's Regional Medical Center",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/14",
+   "title": "Orthopedic Surgeon \u2013 Total Joint \u2013 Amarillo, TX",
+   "location": "Amarillo Texas",
+   "type": "Full-time",
+   "pay": null,
+   "client": "UHS \u2013 Northwest Texas Healthcare System",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/13",
+   "title": "Interventional Cardiologist \u2013 Amarillo, TX",
+   "location": "Amarillo Texas",
+   "type": "Full-time",
+   "pay": null,
+   "client": "UHS \u2013 Northwest Texas Healthcare System",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/13",
+   "title": "Otolaryngologist (ENT) \u2013 Amarillo, TX",
+   "location": "Amarillo Texas",
+   "type": "Full-time",
+   "pay": null,
+   "client": "UHS \u2013 Northwest Texas Healthcare System",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/13",
+   "title": "Urgent Care Physician Assistant (PA-C) / Nurse Practitioner (NP)",
+   "location": "Laguna Niguel California",
+   "type": "Part-time",
+   "pay": "$70\u2013$90 per Hour",
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "11/12",
+   "title": "Pediatrician (MD/DO)",
+   "location": "Los Angeles California",
+   "type": "Full-time",
+   "pay": "$220,000\u2013$250,000/yr",
+   "client": "Kheir Clinic (FQHC)",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/12",
+   "title": "Primary Care Physician (MD/DO) \u2013 Los Angeles, CA",
+   "location": "Los Angeles California",
+   "type": "Full-time",
+   "pay": "$230,000\u2013$270,000/yr",
+   "client": "Kheir Clinic (FQHC)",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/12",
+   "title": "General Dentist",
+   "location": "Amarillo Texas",
+   "type": "Full-time",
+   "pay": "$20,000\u2013$25,000/month",
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "11/11",
+   "title": "General Dentist -North Georgia",
+   "location": "Georgia",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "11/11",
+   "title": "General Dentist with Pediatric Experience or Pediatric Dentist \u2013 Atlanta Suburbs",
+   "location": "Atlanta Georgia",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "11/11",
+   "title": "General Dentist \u2013 Atlanta Area",
+   "location": "Atlanta GA",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "11/11",
+   "title": "General Dentist",
+   "location": "Corpus Christi Texas",
+   "type": "Full-time",
+   "pay": "$20,000\u2013$25,000/month",
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "11/11",
+   "title": "General Dentist",
+   "location": "Shreveport Louisiana",
+   "type": "Full-time",
+   "pay": "$20,000\u2013$25,000/month",
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "11/07",
+   "title": "Rehabilitation Manager \u2013 COTA / PTA \u2013 Bakersfield, CA",
+   "location": "Bakersfield California",
+   "type": "Full-time",
+   "pay": "$77,500\u2013$85,000/yr",
+   "client": "PACE by IIH (Innovative Integrated Health)",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/07",
+   "title": "Physical Therapist \u2013 Geriatric Rehabilitation / PACE \u2013 Stockton, CA",
+   "location": "Stockton California",
+   "type": "Full-time",
+   "pay": "$58\u2013$69 per Hour",
+   "client": "PACE by IIH (Innovative Integrated Health)",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/07",
+   "title": "Physical Therapist \u2013 Geriatric Rehabilitation / PACE \u2013 Bakersfield, California",
+   "location": "Bakersfield California",
+   "type": "Full-time",
+   "pay": "$58\u2013$68 per Hour",
+   "client": "PACE by IIH (Innovative Integrated Health)",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/07",
+   "title": "Rehabilitation Manager \u2013 Occupational Therapist (OT) Physical Therapist (PT) \u2013 Bakersfield, California",
+   "location": "Bakersfield California",
+   "type": "Full-time",
+   "pay": "$130,000\u2013$140,000/yr",
+   "client": "PACE by IIH (Innovative Integrated Health)",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/06",
+   "title": "Primary Care Physician needed in Santa Cruz, CA \u2013 Top Pay + Sign-On + Quality Bonus",
+   "location": "Santa Cruz California",
+   "type": "Full-time",
+   "pay": "$300K base",
+   "client": "Unconfirmed \u2013 Santa Cruz/Watsonville employer",
+   "confidence": "Low"
+  },
+  {
+   "posted": "11/05",
+   "title": "General Dentist with Pediatric Experience / Pediatric Dentist",
+   "location": "Columbia South Carolina",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "11/05",
+   "title": "General Dentist with Pediatric Experience / Pediatric Dentist",
+   "location": "Greenville South Carolina",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "11/05",
+   "title": "Pediatric Dentist / General Dentist With Pediatric Experience",
+   "location": "Sumter South Carolina",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "11/05",
+   "title": "Cardiologist",
+   "location": "Plantation Florida",
+   "type": "Full-time",
+   "pay": "Mid $300s base",
+   "client": "Unconfirmed \u2013 Davie/Plantation cardiology",
+   "confidence": "Low"
+  },
+  {
+   "posted": "11/05",
+   "title": "Uroligist",
+   "location": "Moultrie GA",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Colquitt Regional Medical Center",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/05",
+   "title": "Outpatient Pulmonologist",
+   "location": "Moultrie GA",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Colquitt Regional Medical Center",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/04",
+   "title": "Plastic & Reconstructive Surgeon",
+   "location": "Moultrie GA",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Colquitt Regional Medical Center",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/04",
+   "title": "Otolaryngologist (ENT)",
+   "location": "Moultrie GA",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Colquitt Regional Medical Center",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/04",
+   "title": "Obstetrics & Gynecology Physician",
+   "location": "Moultrie GA",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Colquitt Regional Medical Center",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/04",
+   "title": "Gynecologic Oncologist",
+   "location": "Moultrie GA",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Colquitt Regional Medical Center",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/04",
+   "title": "Gastroenterologist",
+   "location": "Moultrie GA",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Colquitt Regional Medical Center",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/03",
+   "title": "Foot & Ankle Orthopedic Surgeon",
+   "location": "Moultrie GA",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Colquitt Regional Medical Center",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/03",
+   "title": "Family Medicine Residency Core Faculty Physician",
+   "location": "Moultrie GA",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Colquitt Regional Medical Center",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/03",
+   "title": "Diagnostic Radiologist",
+   "location": "Moultrie GA",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Colquitt Regional Medical Center",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/03",
+   "title": "Child & Adolescent Psychiatrist",
+   "location": "Moultrie GA",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Colquitt Regional Medical Center",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/03",
+   "title": "General Cardiologist",
+   "location": "Moultrie GA",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Colquitt Regional Medical Center",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/03",
+   "title": "Anesthesiologist",
+   "location": "Moultrie GA",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Colquitt Regional Medical Center",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/02",
+   "title": "Primary Care Physician \u2013 Family Medicine / Internal Medicine",
+   "location": "Fresno California",
+   "type": "Full-time",
+   "pay": "$250,000\u2013$280,000/yr",
+   "client": "PACE by IIH (Innovative Integrated Health)",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/02",
+   "title": "Primary Care Physician needed for an outpatient position in West Palm Beach, FL",
+   "location": "West Palm Beach FL",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "11/02",
+   "title": "Primary Care Physician \u2013 Outpatient",
+   "location": "Lake Isabella CA",
+   "type": "Full-time",
+   "pay": "$260,000\u2013$320,000+/yr",
+   "client": "Unconfirmed \u2013 Lake Isabella community clinic",
+   "confidence": "Low"
+  },
+  {
+   "posted": "11/02",
+   "title": "Nurse Practitioner Opportunity \u2013 Stockton, California",
+   "location": "Stockton California",
+   "type": "Full-time",
+   "pay": "$140,000\u2013$160,000",
+   "client": "PACE by IIH (Innovative Integrated Health)",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/02",
+   "title": "Primary Care Physician Opportunity \u2013 Stockton, California",
+   "location": "Stockton California",
+   "type": "Full-time",
+   "pay": "$200,000\u2013$300,000",
+   "client": "PACE by IIH (Innovative Integrated Health)",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/02",
+   "title": "Primary Care Physician | Margate,FL",
+   "location": "Coral Springs FL",
+   "type": "Full-time",
+   "pay": "$250,000 base",
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "11/01",
+   "title": "Urgent Care Physician",
+   "location": "Pembroke Pines FL",
+   "type": "Full-time",
+   "pay": "$225k to $250k",
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "11/01",
+   "title": "IM / FM Physician \u2013 Inpatient Medical Director",
+   "location": "Charlottesville VA",
+   "type": "Full-time",
+   "pay": "$250k",
+   "client": "Legacy Care",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/01",
+   "title": "IM / FM Physician \u2013 Inpatient Medical Director",
+   "location": "Williamsburg Virginia",
+   "type": "Full-time",
+   "pay": "$250k",
+   "client": "Legacy Care",
+   "confidence": "High"
+  },
+  {
+   "posted": "11/01",
+   "title": "Pediatrician",
+   "location": "Rome Georgia",
+   "type": "Full-time",
+   "pay": "$250,000\u2013$300,000/yr",
+   "client": "Unconfirmed \u2013 Rome GA pediatric practice",
+   "confidence": "Low"
+  },
+  {
+   "posted": "11/01",
+   "title": "Physician Assistant / Nurse Practitioner \u2013 Urgent Care & Primary Care",
+   "location": "Bartlett Tennessee",
+   "type": "Full-time",
+   "pay": "$110,000\u2013$135,000/yr",
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "10/31",
+   "title": "Family Medicine Physician",
+   "location": "Atlanta GA",
+   "type": "Full-time",
+   "pay": "$350K",
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "10/31",
+   "title": "Internal Medicine Physician",
+   "location": "Atlanta GA",
+   "type": "Full-time",
+   "pay": "$350K",
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "10/31",
+   "title": "General Dentist \u2013 Private Practice",
+   "location": "Chicago IL",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "10/31",
+   "title": "General Dentist \u2013 Must have an AL license!",
+   "location": "Mobile AL",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "10/31",
+   "title": "General Dentist \u2013 Must be licensed in MA",
+   "location": "Boston MA",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "10/30",
+   "title": "General Dentist \u2013 Must have FL license.",
+   "location": "Orlando Florida",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "10/30",
+   "title": "General Dentist \u2013 Must be licensed in TX",
+   "location": "Houston TX",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "10/30",
+   "title": "General Dentist",
+   "location": "Chicago IL",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "10/30",
+   "title": "General Dentist needed",
+   "location": "Manhattan NY",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "10/30",
+   "title": "General Dentist needed!",
+   "location": "Houston TX",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "10/30",
+   "title": "General Dentist \u2013 Bonus available!",
+   "location": "Durham North Carolina",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "10/29",
+   "title": "General Dentist \u2013 Offering Sign-On Bonus!",
+   "location": "Rock Hill South Carolina",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "10/29",
+   "title": "General Dentist needed \u2013 Hiring Fast!",
+   "location": "Mobile AL",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "10/29",
+   "title": "General Dentist needed \u2013 Bonus available!",
+   "location": "Gulfport Mississippi",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "10/29",
+   "title": "General Dentist \u2013 Bonus available!",
+   "location": "New Orleans LA",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "10/29",
+   "title": "General Dentist needed",
+   "location": "Orlando Florida",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "10/28",
+   "title": "Primary Care Physician \u2013 Geriatrics \u2013 Outpatient",
+   "location": "Mobile AL",
+   "type": "Full-time",
+   "pay": null,
+   "client": "VIPcare (senior primary care)",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "10/28",
+   "title": "Primary Care Physician \u2013 Outpatient \u2013 Geriatrics",
+   "location": "Birmingham AL",
+   "type": "Full-time",
+   "pay": null,
+   "client": "VIPcare (senior primary care)",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "10/28",
+   "title": "Primary Care Physician \u2013 Geriatrics \u2013 Outpatient",
+   "location": "Brandon FL",
+   "type": "Full-time",
+   "pay": null,
+   "client": "VIPcare (senior primary care)",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "10/26",
+   "title": "General Dentist",
+   "location": "Houston TX",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "10/26",
+   "title": "Nurse Practitioner",
+   "location": "Mesquite TX",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Valora Medical Group",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "10/25",
+   "title": "Nurse Practitioner",
+   "location": "Grand Prairie Texas",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Valora Medical Group",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "10/25",
+   "title": "Nurse Practitioner \u2013 Primary Care / Geriatrics",
+   "location": "Bakersfield California",
+   "type": "Full-time",
+   "pay": "$140,000\u2013$160,000/yr",
+   "client": "PACE by IIH (Innovative Integrated Health)",
+   "confidence": "High"
+  },
+  {
+   "posted": "10/24",
+   "title": "Pulmonologist position in Manhattan, NY",
+   "location": "Manhattan New York",
+   "type": "Part-time",
+   "pay": null,
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "10/24",
+   "title": "Dental Hygienist",
+   "location": "Austin TX",
+   "type": "Full-time",
+   "pay": "$60 / Hr",
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "10/24",
+   "title": "General Dentist",
+   "location": "Tuscaloosa Alabama",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Oak Dental Partners",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "10/23",
+   "title": "Outpatient Neurology Physician Opportunity \u2013 Blackfoot, Idaho",
+   "location": "Blackfoot Idaho",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Bingham Healthcare",
+   "confidence": "High"
+  },
+  {
+   "posted": "10/23",
+   "title": "Family Medicine PA / NP Dalton GA",
+   "location": "Dalton Georgia",
+   "type": "Full-time",
+   "pay": null,
+   "client": "AFC Urgent Care (franchise)",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "10/23",
+   "title": "Family Medicine PA / NP Lenoir NC",
+   "location": "Lenoir North Carolina",
+   "type": "Full-time",
+   "pay": null,
+   "client": "AFC Urgent Care (franchise)",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "10/23",
+   "title": "Family Medicine PA / NP Chattanooga TN",
+   "location": "Chattanooga Tennessee",
+   "type": "Full-time",
+   "pay": null,
+   "client": "AFC Urgent Care (franchise)",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "10/23",
+   "title": "Urgent Care Physician Statesville NC",
+   "location": "Statesville North Carolina",
+   "type": "Full-time",
+   "pay": null,
+   "client": "AFC Urgent Care (franchise)",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "10/23",
+   "title": "Urgent Care Physician Lenoir NC",
+   "location": "Lenoir North Carolina",
+   "type": "Full-time",
+   "pay": null,
+   "client": "AFC Urgent Care (franchise)",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "10/22",
+   "title": "Urgent Care Physician Hickory NC",
+   "location": "Hickory North Carolina",
+   "type": "Full-time",
+   "pay": null,
+   "client": "AFC Urgent Care (franchise)",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "10/22",
+   "title": "Primary Care Physician",
+   "location": "Haines City FL",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "10/22",
+   "title": "Urgent Care Physician Chattanooga TN",
+   "location": "Chattanooga Tennessee",
+   "type": "Full-time",
+   "pay": null,
+   "client": "AFC Urgent Care (franchise)",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "10/15",
+   "title": "General Dentist",
+   "location": "Charleston South Carolina",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Oak Dental Partners",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "10/15",
+   "title": "General Dentist",
+   "location": "VA",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Oak Dental Partners",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "10/12",
+   "title": "General Dentist",
+   "location": "Atlanta GA",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "10/12",
+   "title": "Primary Care Physician Opportunity \u2013 Bakersfield, California",
+   "location": "Bakersfield California",
+   "type": "Full-time",
+   "pay": "$250,000\u2013$280,000",
+   "client": "PACE by IIH (Innovative Integrated Health)",
+   "confidence": "High"
+  },
+  {
+   "posted": "10/12",
+   "title": "Pulmonologist needed Atlantis, FL \u2013 Great Pay + RVU + Benefits",
+   "location": "Atlantis Florida",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Unconfirmed \u2013 Atlantis FL pulmonary practice",
+   "confidence": "Low"
+  },
+  {
+   "posted": "10/12",
+   "title": "Rheumatology Physician Opportunity \u2013 Blackfoot, Idaho",
+   "location": "Blackfoot Idaho",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Bingham Healthcare",
+   "confidence": "High"
+  },
+  {
+   "posted": "10/11",
+   "title": "Outpatient Internal Medicine Physician Opportunity \u2013 Pocatello, Idaho",
+   "location": "Pocatello Idaho",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Likely Bingham Healthcare",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "10/11",
+   "title": "Neurosurgery Physician Opportunity \u2013 Elective Spine Practice \u2013 Blackfoot, Idaho",
+   "location": "Blackfoot Idaho",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Bingham Healthcare",
+   "confidence": "High"
+  },
+  {
+   "posted": "10/11",
+   "title": "Obstetrics & Gynecology Physician Opportunity \u2013 Blackfoot, Idaho",
+   "location": "Blackfoot Idaho",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Bingham Healthcare",
+   "confidence": "High"
+  },
+  {
+   "posted": "10/11",
+   "title": "Market Medical Officer \u2013 Primary Care Leadership",
+   "location": "Plantation Florida",
+   "type": "Full-time",
+   "pay": "$300,000\u2013$310,000 Base",
+   "client": "MyCare Medical Group",
+   "confidence": "High"
+  },
+  {
+   "posted": "10/11",
+   "title": "General Dentist \u2013 Northern Mississippi near Memphis Suburbs",
+   "location": "MS",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "10/11",
+   "title": "Pediatric Dentist",
+   "location": "Atlanta GA",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Oak Dental Partners",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "10/11",
+   "title": "General Dentist",
+   "location": "Atlanta GA",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Oak Dental Partners",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "10/11",
+   "title": "Pediatric Dentist",
+   "location": "Tuscaloosa Alabama",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Oak Dental Partners",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "10/10",
+   "title": "Pediatric Dentist",
+   "location": "VA",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Oak Dental Partners",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "10/10",
+   "title": "Pediatric Dentist",
+   "location": "Charleston South Carolina",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Oak Dental Partners",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "10/10",
+   "title": "Primary Care Physician \u2013 Outpatient \u2013 Geriatrics",
+   "location": "Vero Beach Florida",
+   "type": "Full-time",
+   "pay": null,
+   "client": "VIPcare (senior primary care)",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "10/05",
+   "title": "Healthcare Recruiter \u2013 Fully Remote \u2013 Commission Only (Highly lucrative)",
+   "location": "West Palm Beach FL",
+   "type": "Full-time",
+   "pay": "$120,000+",
+   "client": "Health Plus Staffing itself (internal hiring)",
+   "confidence": "n/a"
+  },
+  {
+   "posted": "10/04",
+   "title": "Nurse Practitioner or Physician Assistant \u2013 Primary Care Geriatrics",
+   "location": "Pensacola Florida",
+   "type": "Full-time",
+   "pay": null,
+   "client": "VIPcare (senior primary care)",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "10/04",
+   "title": "Nurse Practitioner or Physician Assistant \u2013 Primary Care Geriatrics",
+   "location": "Port Orange FL",
+   "type": "Full-time",
+   "pay": null,
+   "client": "VIPcare (senior primary care)",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "10/04",
+   "title": "Nurse Practitioner or Physician Assistant \u2013 Primary Care Geriatrics",
+   "location": "Winter Garden FL",
+   "type": "Full-time",
+   "pay": null,
+   "client": "VIPcare (senior primary care)",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "10/04",
+   "title": "Primary Care Physician \u2013 Geriatrics \u2013 Outpatient",
+   "location": "Panama City Florida",
+   "type": "Full-time",
+   "pay": null,
+   "client": "VIPcare (senior primary care)",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "10/04",
+   "title": "Primary Care Physician \u2013 Brooksville, FL (Outpatient Only)",
+   "location": "Brooksville FL",
+   "type": "Full-time",
+   "pay": "$275,000\u2013$290,000/yr",
+   "client": "MyCare Medical Group",
+   "confidence": "High"
+  },
+  {
+   "posted": "10/04",
+   "title": "OBGYN Physician",
+   "location": "Alexandria Louisiana",
+   "type": "Full-time",
+   "pay": "$440,000",
+   "client": "Unconfirmed \u2013 Alexandria LA OB/GYN clinic",
+   "confidence": "Low"
+  },
+  {
+   "posted": "10/04",
+   "title": "Dentist",
+   "location": "Atlanta GA",
+   "type": "Part-time",
+   "pay": null,
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "09/25",
+   "title": "Primary Care Physician \u2013 Fort Worth , TX",
+   "location": "Fort Worth TX",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Valora Medical Group",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "09/25",
+   "title": "Nurse Practitioner \u2013 Little Elm, TX",
+   "location": "Little Elm Texas",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Valora Medical Group",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "09/25",
+   "title": "Full Time Physicial Therapist \u2013 Outpatient",
+   "location": "Windsor CO",
+   "type": "Full-time",
+   "pay": "$78K\u2013$90K base",
+   "client": "Rocky Mountain Physical Therapy",
+   "confidence": "High"
+  },
+  {
+   "posted": "09/25",
+   "title": "Part Time Physical Therapist \u2013 Outpatient",
+   "location": "Loveland CO",
+   "type": "Part-time",
+   "pay": "$45\u2013$50/hour",
+   "client": "Rocky Mountain Physical Therapy",
+   "confidence": "High"
+  },
+  {
+   "posted": "09/25",
+   "title": "Physical Therapy Assistant \u2013 Outpatient",
+   "location": "Greeley CO",
+   "type": "Full-time",
+   "pay": "$25\u2013$30/hour",
+   "client": "Rocky Mountain Physical Therapy",
+   "confidence": "High"
+  },
+  {
+   "posted": "09/25",
+   "title": "Physical Therapist Clinic Director \u2013 Outpatient",
+   "location": "Broomfield CO",
+   "type": "Full-time",
+   "pay": "$85K\u2013$96K base",
+   "client": "Rocky Mountain Physical Therapy",
+   "confidence": "High"
+  },
+  {
+   "posted": "09/24",
+   "title": "Pelvic Health Physical Therapist \u2013 Outpatient",
+   "location": "Greeley CO",
+   "type": "Full-time",
+   "pay": "$73K\u2013$83K base",
+   "client": "Rocky Mountain Physical Therapy",
+   "confidence": "High"
+  },
+  {
+   "posted": "09/24",
+   "title": "Float Physical Therapist \u2013 Northern Colorado \u2013 Denver Metro",
+   "location": "Denver CO",
+   "type": "Full-time",
+   "pay": "$40\u2013$50/hour",
+   "client": "Rocky Mountain Physical Therapy",
+   "confidence": "High"
+  },
+  {
+   "posted": "09/24",
+   "title": "Part Time Physical Therapist \u2013 Outpatient",
+   "location": "Broomfield CO",
+   "type": "Part-time",
+   "pay": "$40\u2013$50/hour",
+   "client": "Rocky Mountain Physical Therapy",
+   "confidence": "High"
+  },
+  {
+   "posted": "09/24",
+   "title": "Primary Care Physician \u2013 Jupiter, FL",
+   "location": "Jupiter Florida",
+   "type": "Full-time",
+   "pay": "$240,000\u2013$275,000/yr",
+   "client": "MyCare Medical Group",
+   "confidence": "High"
+  },
+  {
+   "posted": "09/24",
+   "title": "Podiatrist needed in Greater Los Angeles Area",
+   "location": "Los Angeles California",
+   "type": "Full-time",
+   "pay": "$260,000\u2013$340,000",
+   "client": "MLK Community Medical Group",
+   "confidence": "High"
+  },
+  {
+   "posted": "09/23",
+   "title": "X-Ray Tech needed in Philadelphia Suburbs, PA",
+   "location": "Philadelphia PA",
+   "type": "Full-time",
+   "pay": "$34\u2013$37 per hour",
+   "client": "Not identified",
+   "confidence": "Not identified"
+  },
+  {
+   "posted": "09/23",
+   "title": "Primary Care Physician \u2013 Geriatrics \u2013 Outpatient",
+   "location": "Wildwood FL",
+   "type": "Full-time",
+   "pay": null,
+   "client": "VIPcare (senior primary care)",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "09/23",
+   "title": "Pediatrician needed in Lake Charles, LA \u2013 Outpatient",
+   "location": "Lake Charles Louisiana",
+   "type": "Full-time",
+   "pay": "$225,000",
+   "client": "Unconfirmed \u2013 Lake Charles pediatric practice",
+   "confidence": "Low"
+  },
+  {
+   "posted": "09/23",
+   "title": "Pediatric Nurse Practitioner",
+   "location": "Lake Charles Louisiana",
+   "type": "Full-time",
+   "pay": "$110,000",
+   "client": "Unconfirmed \u2013 Lake Charles pediatric practice",
+   "confidence": "Low"
+  },
+  {
+   "posted": "09/23",
+   "title": "Primary Care Physician \u2013 Largo, FL (Outpatient Only)",
+   "location": "Largo FL",
+   "type": "Full-time",
+   "pay": "$275,000\u2013$290,000/yr",
+   "client": "MyCare Medical Group",
+   "confidence": "High"
+  },
+  {
+   "posted": "Sep 8\u201314 \u00b7 BORDERLINE",
+   "title": "Physical Therapist needed in Greeley, CO",
+   "location": "Greeley CO",
+   "type": "Full-time",
+   "pay": "$73K\u2013$83K base",
+   "client": "Rocky Mountain Physical Therapy",
+   "confidence": "High"
+  },
+  {
+   "posted": "Sep 8\u201314 \u00b7 BORDERLINE",
+   "title": "Physical Therapist \u2013 Outpatient Full time or Part time",
+   "location": "Johnstown CO",
+   "type": "Full-time",
+   "pay": "$73K\u2013$83K base",
+   "client": "Rocky Mountain Physical Therapy",
+   "confidence": "High"
+  },
+  {
+   "posted": "Sep 8\u201314 \u00b7 BORDERLINE",
+   "title": "Physical Therapy Assistant \u2013 Outpatient",
+   "location": "Fort Collins CO",
+   "type": "Full-time",
+   "pay": "$24.50\u2013$30.28/hour",
+   "client": "Rocky Mountain Physical Therapy",
+   "confidence": "High"
+  },
+  {
+   "posted": "Sep 8\u201314 \u00b7 BORDERLINE",
+   "title": "OBGYN needed in Santa Cruz, CA \u2013 Top Pay + Sign-On + Productivity Bonus",
+   "location": "Watsonville California",
+   "type": "Full-time",
+   "pay": "$375\u2013400K base",
+   "client": "Unconfirmed \u2013 Santa Cruz/Watsonville employer",
+   "confidence": "Low"
+  },
+  {
+   "posted": "Sep 8\u201314 \u00b7 BORDERLINE",
+   "title": "Neurology Physician",
+   "location": "Pensacola Florida",
+   "type": "Full-time",
+   "pay": "$300,000\u2013$600,000/yr",
+   "client": "Medical Center Clinic, Pensacola",
+   "confidence": "High"
+  },
+  {
+   "posted": "Sep 8\u201314 \u00b7 BORDERLINE",
+   "title": "Pain Management Physician",
+   "location": "Pensacola Florida",
+   "type": "Full-time",
+   "pay": "$500,000\u2013$1,000,000/yr",
+   "client": "Medical Center Clinic, Pensacola",
+   "confidence": "High"
+  },
+  {
+   "posted": "Sep 8\u201314 \u00b7 BORDERLINE",
+   "title": "Ophthalmology Physician",
+   "location": "Pensacola Florida",
+   "type": "Full-time",
+   "pay": "$500,000\u2013$1,000,000/yr",
+   "client": "Medical Center Clinic, Pensacola",
+   "confidence": "High"
+  },
+  {
+   "posted": "Sep 8\u201314 \u00b7 BORDERLINE",
+   "title": "ENT Physician",
+   "location": "Pensacola Florida",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Medical Center Clinic, Pensacola",
+   "confidence": "High"
+  },
+  {
+   "posted": "Sep 8\u201314 \u00b7 BORDERLINE",
+   "title": "Family Physician",
+   "location": "Pensacola Florida",
+   "type": "Full-time",
+   "pay": "$250,000\u2013$350,000+/yr",
+   "client": "Medical Center Clinic, Pensacola",
+   "confidence": "High"
+  },
+  {
+   "posted": "Sep 8\u201314 \u00b7 BORDERLINE",
+   "title": "Gastroenterology Physician",
+   "location": "Pensacola Florida",
+   "type": "Full-time",
+   "pay": "$500,000\u2013$1M",
+   "client": "Medical Center Clinic, Pensacola",
+   "confidence": "High"
+  },
+  {
+   "posted": "Sep 8\u201314 \u00b7 BORDERLINE",
+   "title": "Rheumatology Physician",
+   "location": "Pensacola Florida",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Medical Center Clinic, Pensacola",
+   "confidence": "High"
+  },
+  {
+   "posted": "Sep 8\u201314 \u00b7 BORDERLINE",
+   "title": "Dermatology Physician",
+   "location": "Pensacola Florida",
+   "type": "Full-time",
+   "pay": "$500,000\u2013$1.5M",
+   "client": "Medical Center Clinic, Pensacola",
+   "confidence": "High"
+  },
+  {
+   "posted": "Sep 8\u201314 \u00b7 BORDERLINE",
+   "title": "Allergy Physician",
+   "location": "Pensacola Florida",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Medical Center Clinic, Pensacola",
+   "confidence": "High"
+  },
+  {
+   "posted": "Sep 8\u201314 \u00b7 BORDERLINE",
+   "title": "Orthopedic Surgeon",
+   "location": "Pensacola Florida",
+   "type": "Full-time",
+   "pay": "$500,000\u2013$700,000+/yr",
+   "client": "Medical Center Clinic, Pensacola",
+   "confidence": "High"
+  },
+  {
+   "posted": "Sep 8\u201314 \u00b7 BORDERLINE",
+   "title": "Urology Physician",
+   "location": "Pensacola Florida",
+   "type": "Full-time",
+   "pay": "$500,000\u2013$1,000,000",
+   "client": "Medical Center Clinic, Pensacola",
+   "confidence": "High"
+  },
+  {
+   "posted": "Sep 8\u201314 \u00b7 BORDERLINE",
+   "title": "Psychologist Position \u2013 Albany, GA",
+   "location": "Augusta Georgia",
+   "type": "Full-time",
+   "pay": "$110,000 \u2013 $150,000",
+   "client": "Albany Area Primary Health Care",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "Sep 8\u201314 \u00b7 BORDERLINE",
+   "title": "Optometrist Position \u2013 Albany, GA",
+   "location": "Augusta Georgia",
+   "type": "Full-time",
+   "pay": "$150,000\u2013$212,000/yr",
+   "client": "Albany Area Primary Health Care",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "Sep 8\u201314 \u00b7 BORDERLINE",
+   "title": "Dentist Position \u2013 Albany, GA",
+   "location": "Augusta Georgia",
+   "type": "Full-time",
+   "pay": "$185,000/yr",
+   "client": "Albany Area Primary Health Care",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "Sep 8\u201314 \u00b7 BORDERLINE",
+   "title": "Gastroenterologist Opportunity \u2013 Roseburg, Oregon",
+   "location": "Roseburg Oregon",
+   "type": "Full-time",
+   "pay": "$527,954 \u2013 $627,368/yr",
+   "client": "CommonSpirit CHI (Pendleton/Roseburg OR)",
+   "confidence": "High"
+  },
+  {
+   "posted": "Sep 8\u201314 \u00b7 BORDERLINE",
+   "title": "Gastroenterology Hospitalist Opportunity \u2013 Roseburg, Oregon",
+   "location": "Roseburg Oregon",
+   "type": "Full-time",
+   "pay": "$527,954 \u2013 $627,368/yr",
+   "client": "CommonSpirit CHI (Pendleton/Roseburg OR)",
+   "confidence": "High"
+  },
+  {
+   "posted": "Sep 8\u201314 \u00b7 BORDERLINE",
+   "title": "Urologist Opportunity \u2013 Roseburg, Oregon",
+   "location": "Roseburg Oregon",
+   "type": "Full-time",
+   "pay": "$501,867 \u2013 $639,180/yr",
+   "client": "CommonSpirit CHI (Pendleton/Roseburg OR)",
+   "confidence": "High"
+  },
+  {
+   "posted": "Sep 8\u201314 \u00b7 BORDERLINE",
+   "title": "Otolaryngologist Opportunity \u2013 Pendleton, Oregon",
+   "location": "Pendleton Oregon",
+   "type": "Full-time",
+   "pay": "$528,070.40 \u2013 $661,939.20/yr",
+   "client": "CommonSpirit CHI (Pendleton/Roseburg OR)",
+   "confidence": "High"
+  },
+  {
+   "posted": "Sep 8\u201314 \u00b7 BORDERLINE",
+   "title": "Urologist Opportunity \u2013 Pendleton, Oregon",
+   "location": "Pendleton Oregon",
+   "type": "Full-time",
+   "pay": "$562,723.20 \u2013 $697,195.20/yr",
+   "client": "CommonSpirit CHI (Pendleton/Roseburg OR)",
+   "confidence": "High"
+  },
+  {
+   "posted": "Sep 8\u201314 \u00b7 BORDERLINE",
+   "title": "Primary Care Physician \u2013 South Lake,TX",
+   "location": "Southlake TX",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Valora Medical Group",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "Sep 8\u201314 \u00b7 BORDERLINE",
+   "title": "Nurse Practitioner \u2013 Garland,TX",
+   "location": "Garland TX",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Valora Medical Group",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "Sep 8\u201314 \u00b7 BORDERLINE",
+   "title": "Primary Care Physician \u2013 Garland,TX",
+   "location": "Garland TX",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Valora Medical Group",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "Sep 8\u201314 \u00b7 BORDERLINE",
+   "title": "Primary Care Physician \u2013 Grand Prairie,TX",
+   "location": "Grand Prairie Texas",
+   "type": "Full-time",
+   "pay": null,
+   "client": "Valora Medical Group",
+   "confidence": "Medium"
+  },
+  {
+   "posted": "Sep 8\u201314 \u00b7 BORDERLINE",
+   "title": "Family Medicine Physician Opportunity \u2013 Pendleton, Oregon",
+   "location": "Pendleton Oregon",
+   "type": "Full-time",
+   "pay": "$286,451 \u2013 $325,100/yr",
+   "client": "CommonSpirit CHI (Pendleton/Roseburg OR)",
+   "confidence": "High"
+  }
+ ]
+}

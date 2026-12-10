@@ -227,7 +227,7 @@ const TZ = "America/New_York";
 const fmtDay = (d) => d ? new Date(d).toLocaleDateString("en-US", { timeZone: TZ, weekday: "short", month: "short", day: "numeric" }) : "—";
 const fmtShort = (d) => d ? new Date(d).toLocaleDateString("en-US", { timeZone: TZ, month: "short", day: "numeric" }) : "—";
 const fmtTime = (d) => d ? new Date(d).toLocaleString("en-US", { timeZone: TZ, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "—";
-const VIEWS = [["today", "Today's Opportunities"], ["queue", "Prospect Queue"], ["outreach", "Outreach Activity"], ["responses", "Response Queue"], ["campaign", "CommonSpirit MSA"], ["optouts", "Opt-outs"], ["contacts", "Client Contacts"], ["performance", "Performance"], ["settings", "Settings"]];
+const VIEWS = [["today", "Today's Opportunities"], ["queue", "Prospect Queue"], ["outreach", "Outreach Activity"], ["responses", "Response Queue"], ["campaign", "CommonSpirit MSA"], ["competition", "Competition"], ["optouts", "Opt-outs"], ["contacts", "Client Contacts"], ["performance", "Performance"], ["settings", "Settings"]];
 const CAT_LABEL = { interested: "Interested", not_now: "Not right now", referral: "Referral", wrong_contact: "Wrong contact", opt_out: "Opt-out", ooo: "Out of office", bounce: "Bounced", other: "Other reply" };
 const CAT_PILL = { interested: "p-good", referral: "p-info", not_now: "p-mute", wrong_contact: "p-warn", opt_out: "p-bad", ooo: "p-mute", bounce: "p-bad", other: "p-mute" };
 let ui = { cf: { q: "", source: "", status: "", state: "", direct: false }, cpage: 0, queueTab: "review", drawer: null, tpl: "initial_opening", overview: null, settingsData: null };
@@ -285,7 +285,7 @@ async function renderNav() {
   const o = ui.overview;
   const v = view();
   const c = o?.counts || {};
-  const badge = o ? { today: o.fresh.length, queue: (c.ready || 0) + (c.review || 0) + (c.contact || 0), outreach: o.send.due, responses: o.totals.unhandled, contacts: o.totals.contacts, optouts: o.totals.optouts, campaign: o.totals.campaign } : {};
+  const badge = o ? { today: o.fresh.length, queue: (c.ready || 0) + (c.review || 0) + (c.contact || 0), outreach: o.send.due, responses: o.totals.unhandled, contacts: o.totals.contacts, optouts: o.totals.optouts, campaign: o.totals.campaign, competition: o.totals.competition } : {};
   document.getElementById("nav").innerHTML = VIEWS.map(([k, l]) => `<a href="#${k}"${v === k ? ' aria-current="page"' : ""}><span>${l}</span>${badge[k] !== undefined ? `<span class="count">${badge[k]}</span>` : ""}</a>`).join("");
   if (!o) return;
   const s = o.send;
@@ -974,6 +974,105 @@ async function renderDrawer() {
 }
 
 /* ---------------- render loop ---------------- */
+
+/* ---------------- competition ---------------- */
+const CONF_PILL = { High: "p-good", Medium: "p-info", Low: "p-warn", None: "p-mute" };
+const confPill = (c) => `<span class="pill ${CONF_PILL[c] || "p-mute"}">${c === "None" || !c ? "Not identified" : esc(c)}</span>`;
+function compScanLine(c) {
+  if (!c.lastScanAt) return '<span class="sub">Not scanned yet</span>';
+  const s = c.lastScan || {};
+  return `<span class="sub">${fmtTime(c.lastScanAt)} · ${s.found ?? 0} on the board${s.new ? `, ${s.new} new` : ""}${s.closed ? `, ${s.closed} closed` : ""}${s.researched ? `, ${s.researched} researched` : ""}${s.waiting ? `, ${s.waiting} waiting for tomorrow` : ""}</span>${s.note ? `<div class="sub" style="color:var(--warn)">${esc(s.note)}</div>` : ""}`;
+}
+function compClientRow(c, D) {
+  const P = (D.open ||= new Set());
+  const sel = (D.sel[c.id] ||= new Set());
+  const previews = c.previews || [];
+  const editing = D.edit === c.id;
+  const who = editing
+    ? `<div class="field"><input type="text" id="cc-name-${c.id}" value="${esc(c.name)}" aria-label="Client name"><input type="text" id="cc-dom-${c.id}" value="${esc(c.domain || "")}" placeholder="website, e.g. colquittregional.com" aria-label="Client website"><div class="actions"><button class="btn sm primary" data-cc="save" data-id="${c.id}">Save</button><button class="btn sm" data-cc="cancelEdit" data-id="${c.id}">Cancel</button></div><span class="hint">Typing the name of another client merges the two.</span></div>`
+    : `<b>${esc(c.name)}</b>${c.domain ? `<div class="sub">${esc(c.domain)}</div>` : '<div class="sub">Website not known yet</div>'}${c.protectedAs ? `<div><span class="pill p-bad" title="On your protected list">Already your client: ${esc(c.protectedAs)}</span></div>` : ""}<div class="sub">From ${esc(c.competitors.join(", "))}</div>`;
+  const jobs = `${c.jobCount} posting${c.jobCount === 1 ? "" : "s"}${c.locations.length ? ` · ${esc(c.locations.slice(0, 3).join("; "))}${c.locations.length > 3 ? "…" : ""}` : ""}<div class="sub">Newest ${fmtShort(c.newest)}</div>
+    <details${P.has(c.id) ? " open" : ""} data-ccopen="${c.id}"><summary class="sub" style="cursor:pointer">Show postings</summary>${c.jobs.map((j) => `<div class="sm" style="margin-top:6px">${j.url ? `<a href="${esc(j.url)}" target="_blank" rel="noopener">${esc(j.title)}</a>` : esc(j.title)}<div class="sub">${esc([j.city, j.state].filter(Boolean).join(", "))}${j.pay ? ` · ${esc(j.pay)}` : ""} · ${fmtShort(j.postedAt)} · ${confPill(j.confidence)}</div></div>`).join("")}</details>`;
+  const why = `${confPill(c.confidence)}<div class="sm" style="margin-top:4px">${esc(c.evidence || c.jobs.find((j) => j.evidence)?.evidence || "")}</div>`;
+  const lushaBtn = `<button class="btn sm" data-cc="contacts" data-id="${c.id}" ${D.lusha ? "" : 'disabled title="LUSHA_API_KEY is not set"'}>Find contacts (free)</button>`;
+  const acts = c.status === "pending"
+    ? `<button class="btn sm primary" data-cc="confirm" data-id="${c.id}">Add to pipeline</button>${lushaBtn}<div style="display:flex;gap:6px"><button class="btn sm" style="flex:1" data-cc="edit" data-id="${c.id}">Edit</button><button class="btn sm danger" style="flex:1" data-cc="reject" data-id="${c.id}">Not a match</button></div>`
+    : c.status === "confirmed"
+      ? `<span class="pill p-good">In pipeline</span>${c.contactCount ? `<span class="sub">${c.contactCount} contact${c.contactCount === 1 ? "" : "s"}</span>` : ""}${lushaBtn}${c.employerId ? `<button class="btn sm" data-copenc="${c.employerId}">Open client</button>` : ""}<button class="btn sm" data-cc="edit" data-id="${c.id}">Edit</button>`
+      : `<button class="btn sm" data-cc="reopen" data-id="${c.id}">Move back to review</button>`;
+  const pv = previews.length ? `<tr><td colspan="4" style="background:var(--sunk)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px"><b>People at ${esc(c.name)} in Lusha</b><span class="sub">Free preview from ${fmtShort(c.previewsAt)}. Revealing uses Lusha credits for each person you tick.</span></div>
+    <div class="tablewrap"><table class="ctable"><colgroup><col style="width:38px"><col style="width:30%"><col><col style="width:22%"></colgroup><tbody>${previews.map((p) => `<tr><td>${p.revealed ? "" : `<input type="checkbox" data-ccsel="${c.id}" data-lid="${esc(p.lushaId)}" ${sel.has(p.lushaId) ? "checked" : ""} aria-label="Reveal ${esc(p.name)}">`}</td><td><b>${esc(p.name || "—")}</b>${p.recommended ? ' <span class="pill p-good">Good fit</span>' : ""}</td><td class="sm">${esc(p.title || "")}</td><td class="sm">${p.revealed ? '<span class="pill p-info">Revealed</span>' : esc([p.city, p.state].filter(Boolean).join(", "))}${!p.revealed && p.hasEmail === false ? '<div class="sub">No email on file</div>' : ""}</td></tr>`).join("")}</tbody></table></div>
+    <div class="actions" style="margin-top:8px"><button class="btn primary sm" data-cc="reveal" data-id="${c.id}" ${sel.size ? "" : "disabled"}>Reveal ${sel.size || ""} selected</button><span class="sub">Revealing also adds ${esc(c.name)} to your pipeline.</span></div></td></tr>` : "";
+  return `<tr><td>${who}</td><td>${jobs}</td><td>${why}</td><td><div class="actions" style="flex-direction:column;align-items:stretch">${acts}</div></td></tr>${pv}`;
+}
+async function renderCompetition() {
+  const d = await api("/api/competition");
+  const D = (ui.comp ||= { tab: "review", sel: {}, edit: null, q: "" });
+  D.lusha = d.lushaReady;
+  const qq = D.q.trim().toLowerCase();
+  const match = (c) => !qq || [c.name, c.domain, ...c.locations, ...c.jobs.map((j) => j.title)].join(" ").toLowerCase().includes(qq);
+  const tabs = [["review", "To review", d.counts.review, "Likely clients waiting for your OK"], ["pipeline", "In pipeline", d.counts.pipeline, "Confirmed, in your Prospect Queue"], ["unknown", "Client unknown", d.counts.unknown, "Postings with no client found yet"], ["rejected", "Not a match", d.counts.rejected, "Clients you ruled out"], ["setup", "Settings", "⚙", "Daily scan time and research limit"]];
+  const tiles = tabs.map(([k, l, n, s]) => `<button class="kpi" data-comptab="${k}" aria-pressed="${D.tab === k}" style="text-align:left;cursor:pointer;font:inherit;${D.tab === k ? "outline:2px solid var(--accent);" : ""}"><span class="l">${l}</span><span class="v">${n}</span><span class="s">${s}</span></button>`).join("");
+  const search = `<input type="text" id="compq" placeholder="Search client, city or job" value="${esc(D.q)}" style="max-width:300px">`;
+  let body = "";
+  if (["review", "pipeline", "rejected"].includes(D.tab)) {
+    const status = { review: "pending", pipeline: "confirmed", rejected: "rejected" }[D.tab];
+    const rows = d.clients.filter((c) => c.status === status && match(c));
+    body = `<section class="card"><div class="ch"><h2>${tabs.find((t) => t[0] === D.tab)[1]} · ${rows.length}</h2>${search}</div>${rows.length ? `<div class="tablewrap"><table class="ctable"><colgroup><col style="width:24%"><col style="width:30%"><col><col style="width:190px"></colgroup>
+      <thead><tr><th>Likely client</th><th>Competitor postings</th><th>Why we think so</th><th></th></tr></thead><tbody>${rows.map((c) => compClientRow(c, D)).join("")}</tbody></table></div>`
+      : `<div class="empty">${qq ? "Nothing matches that search." : D.tab === "review" ? "Nothing waiting. New postings are read every morning." : "None yet."}</div>`}</section>`;
+  } else if (D.tab === "unknown") {
+    const rows = d.unknownJobs.filter((j) => !qq || [j.title, j.city, j.state].join(" ").toLowerCase().includes(qq));
+    body = `<section class="card"><div class="ch"><h2>Client unknown · ${rows.length}</h2>${search}</div><div class="cb sub" style="padding-top:0">Postings where research couldn't tell which employer it is (often single dental or private practices), or that haven't been researched yet. If you know the client, type it in and it joins To review.</div>${rows.length ? `<div class="tablewrap"><table class="ctable"><colgroup><col style="width:34%"><col style="width:18%"><col><col style="width:260px"></colgroup><tbody>${rows.slice(0, D.lim || 100).map((j) => `<tr><td>${j.url ? `<a href="${esc(j.url)}" target="_blank" rel="noopener">${esc(j.title)}</a>` : esc(j.title)}<div class="sub">${esc(j.competitor)} · ${j.postedLabel ? esc(j.postedLabel) : fmtShort(j.postedAt)}</div></td><td class="sm">${esc([j.city, j.state].filter(Boolean).join(", ") || "—")}${j.pay ? `<div class="sub">${esc(j.pay)}</div>` : ""}</td><td class="sm">${j.researched ? esc(j.evidence || "Researched: no clear match") : '<span class="pill p-mute">Waiting for research</span>'}</td>
+      <td><div style="display:flex;gap:6px"><input type="text" id="cj-${j.id}" placeholder="Client name" aria-label="Client for ${esc(j.title)}" style="min-width:0;flex:1"><button class="btn sm" data-cj="${j.id}">Set</button></div></td></tr>`).join("")}</tbody></table></div>${rows.length > (D.lim || 100) ? `<div class="cb" style="text-align:center"><button class="btn sm" data-cc="more">Show 100 more</button></div>` : ""}` : '<div class="empty">Every posting has a client.</div>'}</section>`;
+  } else {
+    const st = d.settings;
+    body = `<section class="card"><div class="ch"><h2>Competition settings</h2></div><div class="cb form">
+      <div class="field"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="cs-auto" ${st.autoScan ? "checked" : ""} style="width:auto"> Scan every competitor daily</label></div>
+      <div class="field"><label for="cs-time">Scan time (ET)</label><input type="time" id="cs-time" value="${esc(st.scanTime)}"></div>
+      <div class="field"><label for="cs-per">Postings researched per competitor per day</label><input type="number" id="cs-per" min="0" max="300" value="${st.researchPerRun}"><span class="hint">Research searches the web for the employer behind each posting (roughly $2–4 per 60 postings on your Claude key). The rest wait for the next day.</span></div>
+    </div></section><div class="actions"><button class="btn primary" data-cc="saveSettings">Save settings</button></div>`;
+  }
+  const comps = d.competitors.length ? `<div class="tablewrap"><table class="ctable"><colgroup><col style="width:24%"><col style="width:16%"><col><col style="width:250px"></colgroup><tbody>${d.competitors.map((c) => `<tr><td><b>${esc(c.name)}</b>${c.active ? "" : ' <span class="pill p-mute">Not scanning</span>'}<div class="sub"><a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.url.replace(/^https?:\/\/(www\.)?/, ""))}</a></div></td><td class="sm"><b>${c.activeJobs}</b> open jobs${c.newWeek ? `<div class="sub">${c.newWeek} new this week</div>` : ""}</td><td>${compScanLine(c)}</td>
+    <td><div class="actions"><button class="btn sm" data-comp="scan" data-id="${c.id}">Scan now</button><button class="btn sm" data-comp="${c.active ? "pause" : "resume"}" data-id="${c.id}">${c.active ? "Pause" : "Resume"}</button><button class="btn sm danger" data-comp="remove" data-id="${c.id}" data-name="${esc(c.name)}">Remove</button></div></td></tr>`).join("")}</tbody></table></div>` : '<div class="empty">No competitors yet. Paste a competitor\'s jobs page above.</div>';
+  return `<div class="head"><div><h1>Competition</h1><p>Paste a competitor's jobs page. Every morning its board is read, and each posting is matched to the hospital or clinic behind it. Review the likely clients, add the right ones to your pipeline, and reveal only the contacts you choose with Lusha.</p></div></div>
+    ${!d.aiReady ? '<div class="banner"><b>Client matching is off</b><span>Add ANTHROPIC_API_KEY in Railway → Variables to read postings and find their clients. Boards are still scanned.</span></div>' : ""}
+    <section class="card"><div class="ch"><h2>Competitors · ${d.competitors.length}</h2></div><div class="cb" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end"><div class="field" style="flex:2;min-width:260px"><label for="comp-url">Competitor jobs page</label><input type="text" id="comp-url" placeholder="https://competitor.com/jobs"></div><div class="field" style="flex:1;min-width:180px"><label for="comp-name">Name (optional)</label><input type="text" id="comp-name" placeholder="Health Plus Staffing"></div><button class="btn primary" data-comp="add">Add and scan</button></div>${comps}</section>
+    <div class="kpis" role="group" aria-label="Competition views">${tiles}</div>
+    ${body}`;
+}
+async function competitionClick(t) {
+  const D = ui.comp; if (!D) return false;
+  const tab = t.closest("[data-comptab]"); if (tab) { D.tab = tab.dataset.comptab; D.edit = null; renderAll(); return true; }
+  const op = t.closest("[data-copenc]"); if (op) { ui.drawer = Number(op.dataset.copenc); renderDrawer(); return true; }
+  const box = t.closest("[data-ccsel]");
+  if (box) { const s = (D.sel[box.dataset.ccsel] ||= new Set()); box.checked ? s.add(box.dataset.lid) : s.delete(box.dataset.lid); const b = document.querySelector(`[data-cc="reveal"][data-id="${box.dataset.ccsel}"]`); if (b) { b.disabled = !s.size; b.textContent = `Reveal ${s.size || ""} selected`; } return true; }
+  const det = t.closest("summary")?.parentElement; if (det?.dataset.ccopen) { const id = Number(det.dataset.ccopen); D.open ||= new Set(); setTimeout(() => (det.open ? D.open.add(id) : D.open.delete(id))); return true; }
+  const cj = t.closest("[data-cj]");
+  if (cj) { const name = document.getElementById(`cj-${cj.dataset.cj}`).value; cj.disabled = true; await act(api(`/api/competition/jobs/${cj.dataset.cj}/client`, { method: "POST", body: { name } })); return true; }
+  const c = t.closest("[data-comp]");
+  if (c) {
+    const id = c.dataset.id; const a = c.dataset.comp;
+    if (a === "add") { const url = document.getElementById("comp-url").value.trim(); if (!url) { toast("Paste the competitor's jobs page link.", true); return true; } c.disabled = true; c.textContent = "Adding…"; await act(api("/api/competition/competitors", { method: "POST", body: { url, name: document.getElementById("comp-name").value } })); return true; }
+    if (a === "scan") { c.disabled = true; c.textContent = "Scanning…"; await act(api(`/api/competition/competitors/${id}/scan`, { method: "POST", body: {} })); return true; }
+    if (a === "pause" || a === "resume") { await act(api(`/api/competition/competitors/${id}`, { method: "PUT", body: { active: a === "resume" } })); return true; }
+    if (a === "remove") { if (!confirm(`Remove ${c.dataset.name} and its jobs? Clients already in your pipeline stay there.`)) return true; await act(api(`/api/competition/competitors/${id}`, { method: "DELETE", body: {} })); return true; }
+  }
+  const b = t.closest("[data-cc]");
+  if (b) {
+    const id = b.dataset.id; const a = b.dataset.cc;
+    if (a === "edit") { D.edit = Number(id); renderAll(); return true; }
+    if (a === "cancelEdit") { D.edit = null; renderAll(); return true; }
+    if (a === "more") { D.lim = (D.lim || 100) + 100; renderAll(); return true; }
+    if (a === "save") { const body = { name: document.getElementById(`cc-name-${id}`).value, domain: document.getElementById(`cc-dom-${id}`).value }; D.edit = null; await act(api(`/api/competition/clients/${id}`, { method: "POST", body })); return true; }
+    if (["confirm", "reject", "reopen"].includes(a)) { b.disabled = true; await act(api(`/api/competition/clients/${id}`, { method: "POST", body: { action: a } })); return true; }
+    if (a === "contacts") { b.disabled = true; b.textContent = "Looking up…"; await act(api(`/api/competition/clients/${id}/contacts`, { method: "POST", body: {} })); return true; }
+    if (a === "reveal") { const ids = [...(D.sel[id] || [])]; if (!confirm(`Reveal ${ids.length} contact${ids.length === 1 ? "" : "s"}? This uses Lusha credits.`)) return true; b.disabled = true; b.textContent = "Revealing…"; const r = await act(api(`/api/competition/clients/${id}/reveal`, { method: "POST", body: { ids } })); if (r) D.sel[id] = new Set(); return true; }
+    if (a === "saveSettings") { await act(api("/api/competition/settings", { method: "PUT", body: { autoScan: document.getElementById("cs-auto").checked, scanTime: document.getElementById("cs-time").value, researchPerRun: Number(document.getElementById("cs-per").value) } })); return true; }
+  }
+  return false;
+}
+
 async function renderAll() {
   try {
     const pre = view() === "campaign" ? api("/api/campaigns/commonspirit").catch(() => null) : null;
@@ -981,11 +1080,11 @@ async function renderAll() {
     ui.campPre = pre;
     await renderNav();
     const v = view();
-    const html = await ({ today: renderToday, queue: renderQueue, outreach: renderOutreach, responses: renderResponses, campaign: renderCampaign, optouts: renderOptouts, contacts: renderContacts, performance: renderPerformance, settings: renderSettings })[v]();
+    const html = await ({ today: renderToday, queue: renderQueue, outreach: renderOutreach, responses: renderResponses, campaign: renderCampaign, competition: renderCompetition, optouts: renderOptouts, contacts: renderContacts, performance: renderPerformance, settings: renderSettings })[v]();
     const m = document.getElementById("main");
     const focusId = document.activeElement?.id; const pos = document.activeElement?.selectionStart;
     m.innerHTML = html;
-    if (focusId === "qsearch" || focusId === "cq" || focusId === "ooq" || focusId === "campq") { const el = document.getElementById(focusId); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch {} } }
+    if (focusId === "qsearch" || focusId === "cq" || focusId === "ooq" || focusId === "campq" || focusId === "compq") { const el = document.getElementById(focusId); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch {} } }
     if (v === "settings") { await fillBookmarklet(); previewTemplate(); }
     if (v === "campaign" && ui.camp?.tab === "emails") campTemplatePreview();
     await renderDrawer();
@@ -1016,6 +1115,7 @@ async function saveSetting(patch, quiet) {
 document.addEventListener("click", async (ev) => {
   const t = ev.target;
   if (view() === "campaign" && ui.camp && !t.closest(".drawer") && await campaignClick(t)) return;
+  if (view() === "competition" && !t.closest(".drawer") && await competitionClick(t)) return;
   const tab = t.closest("[data-tab]"); if (tab) { ui.queueTab = tab.dataset.tab; return renderAll(); }
   const tp = t.closest("[data-tpl]"); if (tp) { ui.tpl = tp.dataset.tpl; return renderAll(); }
   if (t.closest("[data-rename]")) { ui.renaming = ui.renaming === Number(ui.drawer) ? null : Number(ui.drawer); return renderDrawer(); }
@@ -1162,6 +1262,7 @@ document.addEventListener("input", (ev) => {
   if (ev.target.id === "qsearch") { clearTimeout(saveTimer); saveTimer = setTimeout(renderAll, 350); }
   if (ev.target.id === "ooq") { ui.oo = { ...(ui.oo || { kind: "opt" }), q: ev.target.value }; clearTimeout(saveTimer); saveTimer = setTimeout(renderAll, 350); }
   if (ev.target.id === "ctpl-body" || ev.target.id === "ctpl-subject") { clearTimeout(campPrevTimer); campPrevTimer = setTimeout(campTemplatePreview, 400); }
+  if (ev.target.id === "compq" && ui.comp) { ui.comp.q = ev.target.value; clearTimeout(saveTimer); saveTimer = setTimeout(renderAll, 350); }
   if (ev.target.id === "campq") { ui.camp.q = ev.target.value; ui.camp.lim = 50; clearTimeout(saveTimer); saveTimer = setTimeout(renderAll, 350); }
   if (ev.target.id === "cq") { ui.cf.q = ev.target.value; ui.cpage = 0; clearTimeout(saveTimer); saveTimer = setTimeout(renderAll, 350); }
   if (ev.target.id === "tpl-body" || ev.target.id === "tpl-subject") { clearTimeout(previewTimer); previewTimer = setTimeout(previewTemplate, 400); }

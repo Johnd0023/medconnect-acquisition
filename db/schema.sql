@@ -310,3 +310,63 @@ UPDATE messages m SET open_tracked = (m.track_token IS NOT NULL AND (
     EXISTS (SELECT 1 FROM email_events e WHERE e.message_id = m.id AND e.kind = 'open')
     OR m.sent_at <= coalesce((SELECT max(m2.sent_at) FROM messages m2 WHERE EXISTS (SELECT 1 FROM email_events e2 WHERE e2.message_id = m2.id AND e2.kind = 'open')), '-infinity')))
   WHERE m.open_tracked IS NULL;
+
+-- Competition: competitor job boards scanned daily, the clients behind their postings, and Lusha lookups on demand.
+CREATE TABLE IF NOT EXISTS competitors (
+  id            serial PRIMARY KEY,
+  name          text NOT NULL,
+  url           text NOT NULL,
+  host          text NOT NULL,
+  active        boolean NOT NULL DEFAULT true,
+  added_at      timestamptz NOT NULL DEFAULT now(),
+  last_scan_at  timestamptz,
+  last_scan     jsonb
+);
+CREATE UNIQUE INDEX IF NOT EXISTS competitors_host_uq ON competitors (host);
+
+CREATE TABLE IF NOT EXISTS competitor_clients (
+  id           serial PRIMARY KEY,
+  name         text NOT NULL,
+  norm_name    text NOT NULL,
+  domain       text,
+  status       text NOT NULL DEFAULT 'pending',   -- pending | confirmed | rejected
+  employer_id  int REFERENCES employers(id) ON DELETE SET NULL,
+  evidence     text,
+  previews     jsonb,
+  previews_at  timestamptz,
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  decided_at   timestamptz
+);
+CREATE UNIQUE INDEX IF NOT EXISTS competitor_clients_norm_uq ON competitor_clients (norm_name);
+
+CREATE TABLE IF NOT EXISTS competitor_jobs (
+  id             serial PRIMARY KEY,
+  competitor_id  int NOT NULL REFERENCES competitors(id) ON DELETE CASCADE,
+  ext_id         text NOT NULL,
+  match_key      text,
+  url            text,
+  title          text NOT NULL,
+  city           text,
+  state          text,
+  location       text,
+  job_type       text,
+  pay            text,
+  specialty      text,
+  posted_at      timestamptz,
+  posted_label   text,
+  body           text,
+  internal       boolean NOT NULL DEFAULT false,
+  client_id      int REFERENCES competitor_clients(id) ON DELETE SET NULL,
+  client_guess   text,
+  confidence     text,               -- High | Medium | Low | None
+  evidence       text,
+  extracted_at   timestamptz,
+  researched_at  timestamptz,
+  first_seen     timestamptz NOT NULL DEFAULT now(),
+  last_seen      timestamptz NOT NULL DEFAULT now(),
+  active         boolean NOT NULL DEFAULT true,
+  UNIQUE (competitor_id, ext_id)
+);
+CREATE INDEX IF NOT EXISTS competitor_jobs_client_ix ON competitor_jobs (client_id);
+CREATE INDEX IF NOT EXISTS competitor_jobs_key_ix ON competitor_jobs (competitor_id, match_key)
+;

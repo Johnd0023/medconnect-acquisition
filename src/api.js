@@ -1,5 +1,5 @@
 // JSON API used by the dashboard. All routes require the owner session (enforced in server.js).
-import { q, one, logEvent, kvGet } from './db.js';
+import { q, one, logEvent, kvGet, kvSet } from './db.js';
 import { cfg, integrations } from './config.js';
 import { getSettings, saveSettings, DEFAULT_TEMPLATES, EMPLOYER_TYPES } from './settings.js';
 import { loadContext, requalify, requalifyAll, rankContacts, isUsable, protectionMatch, prospectDecision, selectedContacts } from './engine/qualify.js';
@@ -13,6 +13,7 @@ import { runDiscovery, importListings, lushaFillContacts, resolveIndustries, run
 import { pollReplies, referralFrom, optOutEmail } from './engine/replies.js';
 import { writeXlsx } from './xlsx.js';
 import * as campaigns from './engine/campaigns.js';
+import * as competition from './engine/competition.js';
 import { addContact, inferType } from './engine/ingest.js';
 import { runJob } from './scheduler.js';
 import { ingestToken, starter } from './collector.js';
@@ -81,10 +82,49 @@ export const routes = {
       (SELECT count(*) FROM replies WHERE NOT handled) AS unhandled, 0 AS campaign, (SELECT count(*) FROM suppressions WHERE kind = 'email' AND reason = 'Opted out') AS optouts, (SELECT count(*) FROM tasks WHERE NOT done) AS tasks`);
     return {
       now: new Date(), timezone: cfg.timezone, counts, fresh: await Promise.all(fresh.map(async (e) => employerRow(e, ctxAll))),
-      lastRun, lastScan, send: { ...st, settings: undefined, due }, totals: { ...Object.fromEntries(Object.entries(totals).map(([k, v]) => [k, Number(v)])), campaign: await campaigns.pendingCount().catch(() => 0) },
+      lastRun, lastScan, send: { ...st, settings: undefined, due }, totals: { ...Object.fromEntries(Object.entries(totals).map(([k, v]) => [k, Number(v)])), campaign: await campaigns.pendingCount().catch(() => 0), competition: Number((await one(`SELECT count(DISTINCT c.id) AS n FROM competitor_clients c JOIN competitor_jobs j ON j.client_id = c.id AND j.active WHERE c.status = 'pending'`).catch(() => ({ n: 0 }))).n) },
       credits: await lusha.creditsUsed(), budget: s.lusha.monthlyCreditBudget,
       mode: { supervised: s.supervised, paused: s.paused, dryRun: cfg.dryRun, threshold: s.threshold, autoEnroll: s.autoEnroll },
     };
+  },
+
+  /* ---------- competition ---------- */
+  'GET /api/competition': async () => competition.board(),
+  'POST /api/competition/competitors': async ({ body }) => {
+    const c = await competition.addCompetitor(String(body.url || ''), body.name ? String(body.name).slice(0, 80) : '');
+    competition.scanCompetitor(c.id).catch((e) => console.error('[competition] first scan', e.message));
+    return { ok: true, message: `${c.name} added. Its job board is being read now; jobs and likely clients appear here over the next few minutes, then every morning.` };
+  },
+  'PUT /api/competition/competitors/:id': async ({ params, body }) => {
+    const c = await one('SELECT * FROM competitors WHERE id = $1', [Number(params.id)]);
+    if (!c) throw httpError(404, 'Competitor not found');
+    await q('UPDATE competitors SET name = $2, url = $3, active = $4 WHERE id = $1', [c.id, String(body.name ?? c.name).trim().slice(0, 80) || c.name, String(body.url ?? c.url).trim() || c.url, body.active === undefined ? c.active : Boolean(body.active)]);
+    return { ok: true, message: body.active === false ? `${c.name} won't be scanned.` : 'Saved.' };
+  },
+  'DELETE /api/competition/competitors/:id': async ({ params }) => {
+    await q('DELETE FROM competitors WHERE id = $1', [Number(params.id)]);
+    return { ok: true, message: 'Competitor removed with its jobs. Clients already in your pipeline stay there.' };
+  },
+  'POST /api/competition/competitors/:id/scan': async ({ params }) => {
+    const id = Number(params.id);
+    if (competition.scanning.has(id)) return { ok: true, message: 'Already scanning. Results appear as it goes.' };
+    competition.scanning.add(id);
+    competition.scanCompetitor(id).catch((e) => console.error('[competition] scan', e.message)).finally(() => competition.scanning.delete(id));
+    return { ok: true, message: 'Scan started. New jobs and clients appear here in a few minutes.' };
+  },
+  'POST /api/competition/clients/:id': async ({ params, body }) => competition.decide(Number(params.id), body.action || null, { name: body.name, domain: body.domain }),
+  'POST /api/competition/clients/:id/contacts': async ({ params }) => competition.findContacts(Number(params.id)),
+  'POST /api/competition/clients/:id/reveal': async ({ params, body }) => competition.reveal(Number(params.id), body.ids),
+  'POST /api/competition/jobs/:id/client': async ({ params, body }) => {
+    const name = String(body.name || '').trim();
+    if (!name) throw httpError(400, 'Type the client name.');
+    return competition.assignJob(Number(params.id), name, body.domain);
+  },
+  'PUT /api/competition/settings': async ({ body }) => {
+    const cur = await competition.compSettings();
+    const next = { scanTime: /^\d{1,2}:\d{2}$/.test(body.scanTime || '') ? body.scanTime : cur.scanTime, researchPerRun: Math.max(0, Math.min(300, Number(body.researchPerRun ?? cur.researchPerRun))), autoScan: body.autoScan === undefined ? cur.autoScan : Boolean(body.autoScan) };
+    await kvSet('competition_settings', next);
+    return { ok: true, message: 'Saved.' };
   },
 
   /* ---------- client campaigns (CommonSpirit MSA) ---------- */

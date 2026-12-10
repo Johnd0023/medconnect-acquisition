@@ -30,6 +30,8 @@ export const cfg = {
   },
   anthropicApiKey: env.ANTHROPIC_API_KEY,          // optional: AI check for employers the rules can't classify
   anthropicModel: env.ANTHROPIC_MODEL || 'claude-haiku-5-5',
+  // Competition research (reading competitor job posts and finding the client behind them, with web search).
+  researchModel: env.ANTHROPIC_RESEARCH_MODEL || 'claude-sonnet-5-5',
   // DRY_RUN=true composes and logs every email but never sends. Defaults to ON until you turn it off.
   dryRun: env.DRY_RUN !== 'false',
   schedulerEnabled: env.SCHEDULER !== 'off',

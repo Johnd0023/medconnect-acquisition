@@ -9,6 +9,7 @@ import { runDiscovery, runPracticeMatchScan } from './engine/discovery.js';
 import { pollReplies } from './engine/replies.js';
 import { sendTick, autoEnrollReady } from './engine/outreach.js';
 import { runHealthCheck } from './health.js';
+import { compSettings, scanAll } from './engine/competition.js';
 
 const running = new Set();
 
@@ -52,6 +53,12 @@ export async function tick(now = new Date()) {
 
   if (minutes >= hhmmToMin(s.healthCheckTime || '07:00')) {
     await guarded('health', () => runJob('health', z.ymd, () => runHealthCheck().then((h) => ({ score: h.score, status: h.status }))));
+  }
+
+  // Competition: scan every competitor's job board once a day
+  const cs = await compSettings();
+  if (cs.autoScan && minutes >= hhmmToMin(cs.scanTime)) {
+    await guarded('competition', () => runJob('competition', z.ymd, () => scanAll('schedule')));
   }
 
   // Automated mode: enroll Ready employers at or above the score threshold, every 15 minutes
