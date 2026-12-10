@@ -57,6 +57,43 @@ I'll close the loop here. If {{employer}} needs help with provider recruiting la
 {{sender_name}}
 MedConnect Staffing`,
   },
+  competition_initial: {
+    label: 'Competition: initial',
+    subject: '{{specialty}} {{role}} ({{employer}})',
+    body: `Hi {{first_name}},
+
+We came across your {{specialty}} {{role}} posting in {{city}}, {{state}}{{more_openings}} and saw you are using an outside staffing firm for support. We thought we could be another great resource for your team.
+
+Job postings can bring in applicants, but many of the best providers are not actively applying online. That is where we can help — by reaching candidates outside of traditional recruiting channels and bringing properly screened, interested providers directly to your team.
+
+- 500K+ Verified Providers In Network – We have access to an established database of over 500,000 verified Physicians and Advanced Practice Providers already in our immediate reach.
+- Nationwide Provider Reach – We recruit beyond job board applicants to help identify providers who may not be actively applying.
+- Specialty-Specific Recruiting Teams – Our recruiters understand the provider market by specialty, including compensation, fit, and candidate motivation.
+- Qualified Candidate Submissions – We focus on presenting candidates who are screened, interested, and aligned with your open roles.
+- 100% Performance-Based – No upfront fees, no retained search commitment, and no cost unless we successfully place a provider.
+- Dedicated Account Management – You would work directly with me as your main point of contact throughout the process.
+
+For a quick overview of who we support, what we recruit for, and how our contingency-based model works, you can view our client brochure here: {{brochure_url}}
+
+Is there an opportunity for us to support with any of these priority searches?`,
+  },
+  competition_followup_1: {
+    label: 'Competition: follow-up 1',
+    subject: 'Re: {{signal_subject}}',
+    body: `Hi {{first_name}},
+
+Circling back on my email about {{signal_line}}. Happy to share a few matching provider profiles if that would help.`,
+  },
+  competition_followup_2: {
+    label: 'Competition: follow-up 2 (last)',
+    subject: 'Re: {{signal_subject}}',
+    body: `Hi {{first_name}},
+
+I'll close the loop here. If {{employer}} needs help with provider recruiting later on, just reply to this email.
+
+{{sender_name}}
+MedConnect Staffing`,
+  },
 };
 
 export const DEFAULT_SETTINGS = {

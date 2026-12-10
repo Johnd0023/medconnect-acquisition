@@ -986,7 +986,11 @@ function compScanLine(c) {
 function compClientRow(c, D) {
   const P = (D.open ||= new Set());
   const sel = (D.sel[c.id] ||= new Set());
-  const previews = c.previews || [];
+  const allPv = c.previews || [];
+  const showAll = (D.allPeople ||= new Set()).has(c.id);
+  const fitsPv = allPv.filter((p) => p.recommended || p.revealed);
+  const previews = showAll || !fitsPv.length ? allPv : fitsPv;
+  const hiddenPv = allPv.length - previews.length;
   const editing = D.edit === c.id;
   const who = editing
     ? `<div class="field"><input type="text" id="cc-name-${c.id}" value="${esc(c.name)}" aria-label="Client name"><input type="text" id="cc-dom-${c.id}" value="${esc(c.domain || "")}" placeholder="website, e.g. colquittregional.com" aria-label="Client website"><div class="actions"><button class="btn sm primary" data-cc="save" data-id="${c.id}">Save</button><button class="btn sm" data-cc="cancelEdit" data-id="${c.id}">Cancel</button></div><span class="hint">Typing the name of another client merges the two.</span></div>`
@@ -1000,8 +1004,9 @@ function compClientRow(c, D) {
     : c.status === "confirmed"
       ? `<span class="pill p-good">In pipeline</span>${c.contactCount ? `<span class="sub">${c.contactCount} contact${c.contactCount === 1 ? "" : "s"}</span>` : ""}${lushaBtn}${c.employerId ? `<button class="btn sm" data-copenc="${c.employerId}">Open client</button>` : ""}<button class="btn sm" data-cc="edit" data-id="${c.id}">Edit</button>`
       : `<button class="btn sm" data-cc="reopen" data-id="${c.id}">Move back to review</button>`;
-  const pv = previews.length ? `<tr><td colspan="4" style="background:var(--sunk)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px"><b>People at ${esc(c.name)} in Lusha</b><span class="sub">Free preview from ${fmtShort(c.previewsAt)}. Revealing uses Lusha credits for each person you tick.</span></div>
+  const pv = previews.length ? `<tr><td colspan="4" style="background:var(--sunk)"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px"><b>People at ${esc(c.name)} in Lusha · ${allPv.length}</b><span class="sub">Free preview from ${fmtShort(c.previewsAt)}: recruiting, HR, operations and leadership titles from your contact tiers, plus Lusha's decision-makers. Revealing uses Lusha credits for each person you tick.</span></div>
     <div class="tablewrap"><table class="ctable"><colgroup><col style="width:38px"><col style="width:30%"><col><col style="width:22%"></colgroup><tbody>${previews.map((p) => `<tr><td>${p.revealed ? "" : `<input type="checkbox" data-ccsel="${c.id}" data-lid="${esc(p.lushaId)}" ${sel.has(p.lushaId) ? "checked" : ""} aria-label="Reveal ${esc(p.name)}">`}</td><td><b>${esc(p.name || "—")}</b>${p.recommended ? ' <span class="pill p-good">Good fit</span>' : ""}</td><td class="sm">${esc(p.title || "")}</td><td class="sm">${p.revealed ? '<span class="pill p-info">Revealed</span>' : esc([p.city, p.state].filter(Boolean).join(", "))}${!p.revealed && p.hasEmail === false ? '<div class="sub">No email on file</div>' : ""}</td></tr>`).join("")}</tbody></table></div>
+    ${hiddenPv > 0 ? `<div style="margin-top:6px"><button class="btn sm" data-cc="allPeople" data-id="${c.id}">Show ${hiddenPv} more people (not on your contact tiers)</button></div>` : showAll && fitsPv.length && allPv.length > fitsPv.length ? `<div style="margin-top:6px"><button class="btn sm" data-cc="allPeople" data-id="${c.id}">Show good fits only</button></div>` : ""}
     <div class="actions" style="margin-top:8px"><button class="btn primary sm" data-cc="reveal" data-id="${c.id}" ${sel.size ? "" : "disabled"}>Reveal ${sel.size || ""} selected</button><span class="sub">Revealing also adds ${esc(c.name)} to your pipeline.</span></div></td></tr>` : "";
   return `<tr><td>${who}</td><td>${jobs}</td><td>${why}</td><td><div class="actions" style="flex-direction:column;align-items:stretch">${acts}</div></td></tr>${pv}`;
 }
@@ -1063,6 +1068,7 @@ async function competitionClick(t) {
     const id = b.dataset.id; const a = b.dataset.cc;
     if (a === "edit") { D.edit = Number(id); renderAll(); return true; }
     if (a === "cancelEdit") { D.edit = null; renderAll(); return true; }
+    if (a === "allPeople") { const n = Number(id); D.allPeople.has(n) ? D.allPeople.delete(n) : D.allPeople.add(n); renderAll(); return true; }
     if (a === "more") { D.lim = (D.lim || 100) + 100; renderAll(); return true; }
     if (a === "save") { const body = { name: document.getElementById(`cc-name-${id}`).value, domain: document.getElementById(`cc-dom-${id}`).value }; D.edit = null; await act(api(`/api/competition/clients/${id}`, { method: "POST", body })); return true; }
     if (["confirm", "reject", "reopen"].includes(a)) { b.disabled = true; await act(api(`/api/competition/clients/${id}`, { method: "POST", body: { action: a } })); return true; }

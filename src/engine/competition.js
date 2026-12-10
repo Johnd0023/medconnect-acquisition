@@ -6,6 +6,7 @@ import { q, one, logEvent, kvGet } from '../db.js';
 import { cfg } from '../config.js';
 import { normName, normDomain, sleep } from '../util.js';
 import { askJson } from '../integrations/ai.js';
+import { getSettings } from '../settings.js';
 import * as lusha from '../integrations/lusha.js';
 import { upsertEmployer, addContact } from './ingest.js';
 import { loadContext, requalify, protectionMatch, titleRank } from './qualify.js';
@@ -473,14 +474,23 @@ export async function findContacts(clientId) {
     if (!hit?.domain) throw new Error(`Lusha doesn't know ${cl.name}'s website. Add it with Edit, then try again.`);
     cl = await one('UPDATE competitor_clients SET domain = $2 WHERE id = $1 RETURNING *', [cl.id, hit.domain]);
   }
-  const people = await lusha.decisionMakers([cl.domain]);
+  // Two free Lusha lookups: the people Lusha ranks as decision-makers there, plus everyone there with a title on your
+  // contact tiers (Settings → Contacts), which is how recruiters and talent acquisition people show up.
+  const settings = await getSettings();
+  const [dm, byTitle] = await Promise.all([
+    lusha.decisionMakers([cl.domain]).catch((e) => { console.error('[competition] decision-makers', e.message); return []; }),
+    lusha.peopleAt(cl.domain, lusha.searchTitles(settings, [1, 2, 3, 4])).catch((e) => { console.error('[competition] title search', e.message); return []; }),
+  ]);
+  const seen = new Set(); const people = [];
+  for (const p of [...byTitle, ...dm]) { if (!p.lushaId || seen.has(p.lushaId)) continue; seen.add(p.lushaId); people.push(p); }
   const ctx = await loadContext();
   const list = people.filter((p) => p.lushaId).map((p) => ({ lushaId: p.lushaId, name: p.fullName, title: p.title, city: p.city, state: p.state, hasEmail: p.hasEmail, rank: titleRank(p.title, ctx, p.departments) }))
-    .sort((a, b) => a.rank - b.rank).slice(0, 40);
+    .sort((a, b) => a.rank - b.rank).slice(0, 100);
   const revealed = new Set((await q('SELECT lusha_id FROM contacts WHERE lusha_id = ANY($1::text[])', [list.map((p) => p.lushaId)])).map((r) => r.lusha_id));
   const previews = list.map((p) => ({ ...p, recommended: p.rank < 99, revealed: revealed.has(p.lushaId) }));
   await q('UPDATE competitor_clients SET previews = $2::jsonb, previews_at = now() WHERE id = $1', [cl.id, JSON.stringify(previews)]);
-  return { ok: true, count: previews.length, message: previews.length ? `${previews.length} people at ${cl.name} (free preview). Tick who to reveal.` : `Lusha has no decision-makers at ${cl.domain}.` };
+  const fits = previews.filter((p) => p.recommended).length;
+  return { ok: true, count: previews.length, message: previews.length ? `${previews.length} people at ${cl.name} (${fits} good fit${fits === 1 ? '' : 's'}), free preview. Tick who to reveal.` : `Lusha has nobody at ${cl.domain}. Check the website with Edit.` };
 }
 
 /** Spends Lusha credits: reveal email and phone for the ticked people, add them as contacts, and confirm the client. */

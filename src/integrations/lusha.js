@@ -282,3 +282,18 @@ export async function companyIndustries(domains) {
 export async function filterValues(type) {
   return call('GET', `/v3/contacts/prospecting/filters/${encodeURIComponent(type)}`);
 }
+
+/** Free: people at one company (by website) whose titles match the given list. Previews only, no emails. */
+export async function peopleAt(domain, titles, maxPages = 2) {
+  const out = [];
+  for (let page = 0; page < maxPages; page++) {
+    const json = await call('POST', '/v3/contacts/prospecting', {
+      pagination: { page, size: 50 },
+      filters: { contacts: { include: { jobTitles: titles } }, companies: { include: { domains: [domain] } } },
+    });
+    const rows = collectContacts(json.results ?? json).map(normalizeContact).filter(Boolean);
+    out.push(...rows);
+    if (rows.length < 50) break;
+  }
+  return out;
+}
