@@ -11,6 +11,9 @@ function req(name) {
 export const cfg = {
   port: Number(env.PORT) || 3000,
   appUrl: (env.APP_URL || `http://localhost:${Number(env.PORT) || 3000}`).replace(/\/$/, ''),
+  // Address used in emails (brochure link, click/open tracking, logo): your own domain, e.g.
+  // https://acquisition.medconnectstaffing.com. Falls back to APP_URL. Sign-in and Outlook keep using APP_URL.
+  linkUrl: (env.LINK_URL || env.APP_URL || `http://localhost:${Number(env.PORT) || 3000}`).replace(/\/$/, ''),
   databaseUrl: env.DATABASE_URL,
   databaseSsl: env.DATABASE_SSL === 'true',
   adminPassword: env.ADMIN_PASSWORD,

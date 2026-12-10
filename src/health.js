@@ -48,7 +48,7 @@ export async function runHealthCheck({ domain = 'medconnectstaffing.com' } = {})
   add('Authentication', 'DMARC policy published', !!dmarc, dmarc ? (policy === 'none' ? 7 : 10) : 0, 10, dmarc ? `Policy: ${policy || 'unknown'}` : 'No DMARC record');
 
   // --- Blocklists (20): the sending domain and the domain your links use ---
-  const linkHost = new URL(cfg.appUrl).hostname;
+  const linkHost = new URL(cfg.linkUrl).hostname;
   const linkDomain = linkHost.endsWith('.up.railway.app') ? 'up.railway.app' : linkHost.split('.').slice(-2).join('.');
   const bl = [...await blocklists(domain), ...(linkDomain !== domain ? await blocklists(linkDomain) : [])];
   const listed = bl.filter((b) => b.status === 'listed');

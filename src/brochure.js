@@ -13,7 +13,7 @@ export async function brochureMeta() {
 }
 
 export function publicUrl(meta) {
-  return meta ? `${cfg.appUrl}/b/${meta.slug}/${encodeURIComponent(meta.name)}` : null;
+  return meta ? `${cfg.linkUrl}/b/${meta.slug}/${encodeURIComponent(meta.name)}` : null;
 }
 
 export async function saveBrochure({ name, dataBase64 }) {
@@ -44,7 +44,8 @@ export async function brochureBySlug(slug) {
 export async function brochureFor(step, settings, { lineOnly = false } = {}) {
   const b = settings.brochure || {};
   const meta = await brochureMeta();
-  const link = (b.url || '').trim() || publicUrl(meta);
+  // A pasted link to this app's own address is sent on your domain instead
+  const link = ((b.url || '').trim().replace(cfg.appUrl + '/', cfg.linkUrl + '/')) || publicUrl(meta);
   // A template can always use {{brochure_url}} directly; the automatic sentence only goes on the chosen emails.
   if (!b.mode || b.mode === 'off' || !(b.steps || []).includes(step)) return link ? { url: link } : null;
   if (b.mode === 'link') {

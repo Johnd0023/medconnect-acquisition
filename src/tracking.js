@@ -12,19 +12,23 @@ const SCANNER_UA = /(bot|crawler|spider|scanner|python|curl|wget|java\/|go-http|
 const MACHINE_WINDOW_SECONDS = 90;
 
 /** Add the open pixel and click tokens to an email's HTML. */
+/** Tracking links only ever use your own domain: on a shared host (*.up.railway.app etc.) nothing is added. */
+export const ownLinkDomain = () => !/\.(up\.railway\.app|railway\.app|herokuapp\.com|onrender\.com|vercel\.app)$|^(localhost|127\.)/i.test(new URL(cfg.linkUrl).hostname);
+
 export function instrument(html, token, settings) {
   const t = settings.tracking || {};
   let out = html;
-  if (t.clicks !== false) {
-    const own = `${cfg.appUrl}/b/`;
+  const own = ownLinkDomain();
+  if (t.clicks !== false && own) {
+    const mine = [`${cfg.linkUrl}/b/`, `${cfg.appUrl}/b/`];
     out = out.replace(/href="([^"]+)"/g, (m, href) => {
       const raw = href.replace(/&amp;/g, '&');
-      if (raw.startsWith(own)) return `href="${raw}${raw.includes('?') ? '&amp;' : '?'}m=${token}"`;
-      if (settings.brochure?.url && raw === settings.brochure.url.trim()) return `href="${cfg.appUrl}/r/${token}"`;
+      if (mine.some((p) => raw.startsWith(p))) return `href="${raw}${raw.includes('?') ? '&amp;' : '?'}m=${token}"`;
+      if (settings.brochure?.url && raw === settings.brochure.url.trim()) return `href="${cfg.linkUrl}/r/${token}"`;
       return m;
     });
   }
-  if (t.opens !== false) out += `<img src="${cfg.appUrl}/o/${token}.gif" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0;opacity:0">`;
+  if (t.opens !== false && own) out += `<img src="${cfg.linkUrl}/o/${token}.gif" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0;opacity:0">`;
   return out;
 }
 

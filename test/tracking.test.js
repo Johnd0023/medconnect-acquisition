@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 
 process.env.SCHEDULER = 'off';
 process.env.APP_URL = process.env.APP_URL || 'http://localhost:3999';
+process.env.LINK_URL = 'https://acquisition.medconnectstaffing.com';
 
 const { q, one, migrate, kvGet, kvSet } = await import('../src/db.js');
 const { instrument, recordEvent, engagement } = await import('../src/tracking.js');
@@ -25,7 +26,13 @@ test('open and click tracking, machine filtering, health score', async () => {
   const out = instrument(html, 'tok_1234567890', s);
   assert.ok(out.includes(`/b/AbCdEfGh12/Brochure.pdf?m=tok_1234567890`));
   assert.ok(out.includes('href="https://medconnectstaffing.com"'));
-  assert.ok(out.includes(`${cfg.appUrl}/o/tok_1234567890.gif`));
+  assert.ok(out.includes(`${cfg.linkUrl}/o/tok_1234567890.gif`), 'open pixel on your own domain');
+  const pasted = instrument(`<a href="${cfg.linkUrl}/b/AbCdEfGh12/Brochure.pdf">here</a>`, 'tok_1234567890', s);
+  assert.ok(pasted.includes(`${cfg.linkUrl}/b/AbCdEfGh12/Brochure.pdf?m=tok_1234567890`), 'brochure link on your domain is tracked');
+  const saved = cfg.linkUrl; cfg.linkUrl = 'https://medconnect-acquisition-production.up.railway.app';
+  const shared = instrument(html, 'tok_1234567890', s);
+  assert.ok(!shared.includes('/o/') && !shared.includes('?m='), 'no tracking at all on a shared host like *.up.railway.app');
+  cfg.linkUrl = saved;
   assert.ok(!instrument(html, 'tok_1234567890', { ...s, tracking: { opens: false, clicks: false } }).includes('/o/'), 'tracking can be turned off');
 
   const e = await one(`INSERT INTO employers (name, norm_name) VALUES ('Christus Health','christus health') RETURNING id`);

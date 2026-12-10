@@ -133,7 +133,7 @@ export function signatureHtml(settings) {
     + (s.closing ? `<p style="${base};margin-bottom:14px">${e(s.closing)}</p>` : '')
     + `<p style="${base};margin-bottom:14px">${s.name ? `<strong>${e(s.name)}</strong>` : ''}${s.title ? `<br><span style="${grey}">${e(s.title)}</span>` : ''}</p>`
     + `<p style="${base};margin-bottom:10px">${s.company ? `<strong>${e(s.company)}</strong>` : ''}${phone ? `<br>${phone}` : ''}</p>`
-    + (s.logo ? `<p style="${base};margin-bottom:6px"><a href="https://medconnectstaffing.com" style="text-decoration:none"><img src="${cfg.appUrl}/email-logo.png" width="212" height="53" alt="MedConnect Staffing" style="display:block;border:0;width:212px;height:53px"></a></p>` : '')
+    + (s.logo ? `<p style="${base};margin-bottom:6px"><a href="https://medconnectstaffing.com" style="text-decoration:none"><img src="${cfg.linkUrl}/email-logo.png" width="212" height="53" alt="MedConnect Staffing" style="display:block;border:0;width:212px;height:53px"></a></p>` : '')
     + (s.tagline ? `<p style="${base};font-size:11pt;margin-bottom:6px">${e(s.tagline)}</p>` : '')
     + (settings.companyAddress ? `<p style="${base};font-size:10pt;color:#6b7280">${e(settings.companyAddress)}</p>` : '')
     + `</div>`;
