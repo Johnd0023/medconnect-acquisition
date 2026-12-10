@@ -61,11 +61,14 @@ async function readWordPress(origin) {
       if (!r.ok || !Array.isArray(r.body) || !r.body.length) break;
       for (const p of r.body) {
         const meta = p.meta && typeof p.meta === 'object' ? p.meta : {};
+        if (Number(meta._filled) === 1) continue; // marked filled on the competitor's site
         const loc = meta._job_location || meta.job_location || meta.location || '';
         const terms = (p.class_list || []).filter((c) => /location|region|city|state/i.test(c)).map((c) => c.replace(/^[a-z_-]*(location|region|city|state)[a-z_]*-/i, '').replace(/-/g, ' '));
         jobs.push({
-          extId: `wp:${p.id}`, url: p.link || `${origin}/?p=${p.id}`, title: htmlText(p.title?.rendered || ''), postedAt: p.date_gmt ? `${p.date_gmt}Z` : p.date || null,
+          extId: `id:${p.id}`, url: p.link || `${origin}/?p=${p.id}`, title: htmlText(p.title?.rendered || ''), postedAt: p.date_gmt ? `${p.date_gmt}Z` : p.date || null,
           location: String(loc || terms[0] || ''), body: htmlText(p.content?.rendered || p.excerpt?.rendered || '').slice(0, 6000),
+          jobType: ((p.class_list || []).find((c) => /^job-type-/.test(c)) || '').replace(/^job-type-/, '').replace(/-/g, ' ').replace(/\b\w/g, (m) => m.toUpperCase()).replace('Full Time', 'Full-time').replace('Part Time', 'Part-time') || null,
+          pay: meta._job_salary ? `${meta._job_salary}${meta._job_salary_unit ? ` / ${String(meta._job_salary_unit).toLowerCase()}` : ''}` : null,
         });
       }
       const pages = Number(r.headers.get('x-wp-totalpages') || 1);
@@ -127,16 +130,53 @@ async function readPages(urls) {
   return jobs;
 }
 
-export async function readBoard(url) {
+// 3. Last resort: Claude opens the jobs page itself (and its next pages or the site's own job feed) and lists every posting.
+async function readWithAI(url, name) {
+  const jobs = [];
+  for (let part = 0; part < 4; part++) {
+    let out;
+    try {
+      out = await askJson(
+        `You collect every open job posting from a staffing agency's public job board. Open the page with web_fetch, follow its "next page" / "load more" links, its job sitemap, or the feed it loads jobs from (for example a WordPress /wp-json/ endpoint, an RSS feed, or an embedded job-board page), and list the postings. Answer only with a JSON object: {"jobs": [{"title", "location", "url" (the posting's own link), "posted" (date if shown, else null)}], "more": true if there are more postings you couldn't list yet}. List at most 120 per answer.${part ? ` You already listed ${jobs.length}; skip those and continue with the rest.` : ''}`,
+        JSON.stringify({ agency: name, jobBoard: url, alreadyListed: part ? jobs.slice(-40).map((j) => j.url || j.title) : [] }),
+        { model: cfg.researchModel, webFetch: 25, webSearch: 3, maxTokens: 16000 },
+      );
+    } catch (e) { console.error('[competition] AI read', e.message); break; }
+    const got = (Array.isArray(out?.jobs) ? out.jobs : []).filter((j) => j && j.title);
+    const before = jobs.length;
+    for (const j of got) {
+      const key = (j.url || `${j.title}|${j.location}`).toLowerCase();
+      if (jobs.some((x) => (x.url || `${x.title}|${x.location}`).toLowerCase() === key)) continue;
+      const id = String(j.url || '').match(/[?&](?:p|job|jobid|job_id|id)=(\d+)/i)?.[1];
+      jobs.push({ extId: id ? `id:${id}` : j.url ? `url:${String(j.url).replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}` : `t:${matchKey(j.title, j.location)}`,
+        url: j.url || null, title: String(j.title).slice(0, 300), location: String(j.location || ''), postedAt: j.posted && !Number.isNaN(Date.parse(j.posted)) ? new Date(j.posted).toISOString() : null, body: '' });
+    }
+    if (!out?.more || jobs.length === before || jobs.length >= MAX_JOBS) break;
+  }
+  return jobs;
+}
+
+export async function readBoard(url, name = '') {
   const u = new URL(url);
   const origin = u.origin; const host = u.host.replace(/^www\./, '');
   const wp = await readWordPress(origin).catch(() => null);
-  if (wp) return wp;
+  if (wp && wp.jobs.length) return wp; // the site's own job feed is complete
   let links = await sitemapLinks(origin).catch(() => []);
   let method = 'sitemap';
   if (links.length < 3) { links = await pageLinks(url, host).catch(() => []); method = 'job page links'; }
-  if (!links.length) return { method: 'none', jobs: [], note: 'No job links found. The board may load its jobs with JavaScript or from another site (for example a Recruiterflow, Bullhorn or JobDiva page). Try adding that job board link instead.' };
-  return { method, jobs: await readPages(links) };
+  const direct = links.length ? await readPages(links) : [];
+  if (direct.length >= 3 || (direct.length && !cfg.anthropicApiKey)) return { method, jobs: direct };
+  if (cfg.anthropicApiKey) {
+    const ai = await readWithAI(url, name);
+    if (ai.length) {
+      // Fill in each posting's text from its own page when the site lets us; otherwise the AI read the title and location.
+      const pages = await readPages(ai.filter((j) => j.url).map((j) => j.url).slice(0, 300)).catch(() => []);
+      const byUrl = new Map(pages.map((p) => [p.url, p]));
+      return { method: 'read by Claude', jobs: ai.map((j) => ({ ...j, body: byUrl.get(j.url)?.body || '' })) };
+    }
+  }
+  if (direct.length) return { method, jobs: direct };
+  return { method: 'none', jobs: [], note: 'Couldn\'t read any jobs from this link. Try the page that lists the jobs (or the outside job board it links to, like Recruiterflow or Bullhorn).' };
 }
 
 /* ---------------- AI: tidy fields, then find the client ---------------- */
@@ -234,28 +274,29 @@ export async function scanCompetitor(id, { research: doResearch = true } = {}) {
   if (!c) throw new Error('Competitor not found');
   const started = Date.now();
   const sum = { method: null, found: 0, new: 0, closed: 0, researched: 0, note: null };
-  const board = await readBoard(c.url);
+  const board = await readBoard(c.url, c.name);
   sum.method = board.method; sum.found = board.jobs.length; sum.note = board.note || null;
   const seenIds = [];
   for (const j of board.jobs) {
     if (!j.title) continue;
     const loc = splitLocation(j.location);
     const key = matchKey(j.title, loc.city);
-    let row = await one('SELECT id FROM competitor_jobs WHERE competitor_id = $1 AND ext_id = $2', [c.id, j.extId]);
+    let row = await one(`SELECT id FROM competitor_jobs WHERE competitor_id = $1 AND (ext_id = $2 OR (url IS NOT NULL AND url = $3)) ORDER BY (ext_id = $2) DESC LIMIT 1`, [c.id, j.extId, j.url || null]);
     if (row) {
       await q(`UPDATE competitor_jobs SET ext_id = $2, url = $3, title = $4, body = coalesce($5, body), posted_at = coalesce($6, posted_at), location = coalesce(nullif($7, ''), location),
-                 city = coalesce(city, $8), state = coalesce(state, $9), match_key = $10, last_seen = now(), active = true WHERE id = $1`,
-      [row.id, j.extId, j.url, j.title, j.body || null, j.postedAt, j.location, loc.city, loc.state, key]);
+                 city = coalesce(city, $8), state = coalesce(state, $9), match_key = $10, job_type = coalesce(job_type, $11), pay = coalesce(pay, $12), last_seen = now(), active = true WHERE id = $1`,
+      [row.id, j.extId, j.url, j.title, j.body || null, j.postedAt, j.location, loc.city, loc.state, key, j.jobType || null, j.pay || null]);
     } else {
-      row = await one(`INSERT INTO competitor_jobs (competitor_id, ext_id, match_key, url, title, location, city, state, posted_at, body)
-                       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (competitor_id, ext_id) DO UPDATE SET last_seen = now(), active = true RETURNING id`,
-      [c.id, j.extId, key, j.url, j.title, j.location || null, loc.city, loc.state, j.postedAt, j.body || null]);
+      row = await one(`INSERT INTO competitor_jobs (competitor_id, ext_id, match_key, url, title, location, city, state, posted_at, body, job_type, pay)
+                       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) ON CONFLICT (competitor_id, ext_id) DO UPDATE SET last_seen = now(), active = true RETURNING id`,
+      [c.id, j.extId, key, j.url, j.title, j.location || null, loc.city, loc.state, j.postedAt, j.body || null, j.jobType || null, j.pay || null]);
       sum.new++;
     }
     seenIds.push(row.id);
   }
-  // Only mark jobs closed when the board was actually read.
-  if (board.jobs.length >= 3) {
+  // Only mark jobs closed when the read looks complete (a partial read must not close real openings).
+  const prevActive = Number((await one(`SELECT count(*) AS n FROM competitor_jobs WHERE competitor_id = $1 AND active AND ext_id NOT LIKE 'seed:%'`, [c.id])).n);
+  if (board.jobs.length && (board.method.startsWith('WordPress') || board.jobs.length >= prevActive * 0.6)) {
     // Rows loaded from earlier research stay until their knowledge has been copied onto the real postings.
     const closed = await q(`UPDATE competitor_jobs SET active = false WHERE competitor_id = $1 AND active AND NOT (id = ANY($2::int[]))
                               AND ($3 OR ext_id NOT LIKE 'seed:%') RETURNING id`, [c.id, seenIds, Boolean(cfg.anthropicApiKey)]);

@@ -45,9 +45,12 @@ export async function classifyReply({ subject, text }) {
  * Ask for a JSON answer, optionally letting the model search the web.
  * Returns the parsed JSON (object or array) or throws.
  */
-export async function askJson(system, user, { model = cfg.anthropicModel, webSearch = 0, maxTokens = 4000 } = {}) {
+export async function askJson(system, user, { model = cfg.anthropicModel, webSearch = 0, webFetch = 0, maxTokens = 4000 } = {}) {
   if (!cfg.anthropicApiKey) throw new Error('ANTHROPIC_API_KEY is not set on Railway');
-  const tools = webSearch ? [{ type: 'web_search_20250305', name: 'web_search', max_uses: webSearch }] : undefined;
+  const list = [];
+  if (webSearch) list.push({ type: 'web_search_20250305', name: 'web_search', max_uses: webSearch });
+  if (webFetch) list.push({ type: 'web_fetch_20250910', name: 'web_fetch', max_uses: webFetch, max_content_tokens: 60000 });
+  const tools = list.length ? list : undefined;
   const messages = [{ role: 'user', content: user }];
   let text = '';
   for (let turn = 0; turn < 4; turn++) {
@@ -55,7 +58,7 @@ export async function askJson(system, user, { model = cfg.anthropicModel, webSea
     for (let attempt = 0; attempt < 3; attempt++) {
       res = await fetch('https://api.anthropic.com/v1/messages', {
         method: 'POST',
-        headers: { 'x-api-key': cfg.anthropicApiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+        headers: { 'x-api-key': cfg.anthropicApiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json', ...(webFetch ? { 'anthropic-beta': 'web-fetch-2025-09-10' } : {}) },
         body: JSON.stringify({ model, max_tokens: maxTokens, system, messages, ...(tools ? { tools } : {}) }),
       });
       if (res.status !== 429 && res.status !== 529 && res.status < 500) break;
