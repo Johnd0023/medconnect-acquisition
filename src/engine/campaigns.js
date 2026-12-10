@@ -130,10 +130,50 @@ export async function defaultTemplates(camp) {
 
 /** Employers a competing agency recruits for, that you confirmed (or revealed contacts at), with the competitors' names. */
 export async function competitionEmployers() {
-  const rows = await q(`SELECT cc.employer_id AS id, string_agg(DISTINCT co.name, ', ') AS competitors
-    FROM competitor_clients cc LEFT JOIN competitor_jobs j ON j.client_id = cc.id LEFT JOIN competitors co ON co.id = j.competitor_id
-    WHERE cc.status = 'confirmed' AND cc.employer_id IS NOT NULL GROUP BY cc.employer_id`);
+  const rows = await q(`SELECT x.id, string_agg(DISTINCT co.name, ', ') AS competitors
+    FROM competitor_clients cc
+    CROSS JOIN LATERAL unnest(array_prepend(cc.employer_id, cc.linked_employer_ids)) AS x(id)
+    LEFT JOIN competitor_jobs j ON j.client_id = cc.id LEFT JOIN competitors co ON co.id = j.competitor_id
+    WHERE cc.status = 'confirmed' AND cc.employer_id IS NOT NULL AND x.id IS NOT NULL GROUP BY x.id`);
   return new Map(rows.map((r) => [r.id, r.competitors || 'a competing agency']));
+}
+
+/**
+ * The same client can exist twice: the record Competition created and the one PracticeMatch already had
+ * (e.g. "Colquitt Regional Health System" and "Colquitt Regional Medical Center"). Link every record that shares
+ * the client's website or staff email domain, or has the same core name in the same state, so all their
+ * contacts show up in Competition Outreach.
+ */
+export async function linkCompetitionRecords() {
+  const { coreName } = await import('./competition.js');
+  const clients = await q(`SELECT cc.id, cc.name, cc.domain, cc.employer_id, cc.linked_employer_ids, e.name AS emp_name, e.domain AS emp_domain, e.state AS emp_state
+    FROM competitor_clients cc JOIN employers e ON e.id = cc.employer_id WHERE cc.status = 'confirmed'`);
+  if (!clients.length) return 0;
+  const emps = await q('SELECT id, name, domain, state FROM employers');
+  const contactDomains = await q(`SELECT employer_id, array_agg(DISTINCT lower(split_part(email, '@', 2))) AS domains FROM contacts
+    WHERE email LIKE '%@%' GROUP BY employer_id`);
+  const domsBy = new Map(contactDomains.map((r) => [r.employer_id, (r.domains || []).filter((d) => d && !isFreeMail('x@' + d) && !isRelay('x@' + d))]));
+  let changed = 0;
+  for (const cl of clients) {
+    const states = new Set((await q('SELECT DISTINCT state FROM competitor_jobs WHERE client_id = $1 AND state IS NOT NULL', [cl.id])).map((r) => r.state));
+    if (cl.emp_state) states.add(cl.emp_state);
+    const doms = new Set([cl.domain, cl.emp_domain].filter(Boolean).map((d) => normDomain(d)));
+    for (const d of domsBy.get(cl.employer_id) || []) doms.add(normDomain(d));
+    const cores = new Set([coreName(cl.name), coreName(cl.emp_name)].filter((c) => c.split(' ').length >= 2 && c.length >= 8));
+    const linked = emps.filter((e) => e.id !== cl.employer_id && (
+      (e.domain && doms.has(normDomain(e.domain)))
+      || (domsBy.get(e.id) || []).some((d) => doms.has(normDomain(d)))
+      || (cores.has(coreName(e.name)) && (!e.state || !states.size || states.has(e.state)))
+    )).map((e) => e.id).sort((a, b) => a - b);
+    const before = [...(cl.linked_employer_ids || [])].sort((a, b) => a - b);
+    if (linked.join(',') !== before.join(',')) {
+      await q('UPDATE competitor_clients SET linked_employer_ids = $2 WHERE id = $1', [cl.id, linked]);
+      const names = emps.filter((e) => linked.includes(e.id)).map((e) => e.name);
+      if (names.length) await logEvent(cl.employer_id, `Competition: linked the existing record${names.length === 1 ? '' : 's'} ${names.join(', ')} (same client), so those contacts are included`);
+      changed++;
+    }
+  }
+  return changed;
 }
 
 /**
@@ -142,6 +182,7 @@ export async function competitionEmployers() {
  * get the Competition emails instead (after your approval). Then the client leaves the Prospect Queue.
  */
 export async function syncCompetition() {
+  await linkCompetitionRecords();
   const emps = await competitionEmployers();
   if (!emps.size) return { moved: 0 };
   const ids = [...emps.keys()];
@@ -316,6 +357,11 @@ export async function campaignBoard(campaignId) {
       FROM messages m JOIN contacts c ON c.id = m.contact_id LEFT JOIN sequences s ON s.id = m.sequence_id
       WHERE m.status = 'sent' AND lower(c.email) = ANY($1) AND (s.campaign_id IS NULL OR s.campaign_id <> $2) GROUP BY 1`, [emails, camp.id]) : [];
   const priorBy = new Map(prior.map((p) => [p.email, p]));
+  // Still in another sequence that has already emailed them: it finishes there. Anyone else moves to Competition.
+  const enrolled = comp && emails.length ? await q(`SELECT DISTINCT lower(c.email) AS email FROM sequences s JOIN contacts c ON c.id = s.contact_id
+      WHERE s.status IN ('active', 'paused') AND (s.campaign_id IS NULL OR s.campaign_id <> $2) AND lower(c.email) = ANY($1)
+        AND EXISTS (SELECT 1 FROM messages m WHERE m.sequence_id = s.id AND m.status IN ('sent', 'dry_run'))`, [emails, camp.id]) : [];
+  const enrolledSet = new Set(enrolled.map((r) => r.email));
   const reps = emails.length ? await q(`SELECT lower(from_email) AS email, max(received_at) AS at, (array_agg(category ORDER BY received_at DESC))[1] AS category FROM replies WHERE lower(from_email) = ANY($1) GROUP BY 1`, [emails]) : [];
   const repBy = new Map(reps.map((r) => [r.email, r]));
 
@@ -335,7 +381,7 @@ export async function campaignBoard(campaignId) {
       else if (s.status === 'active' && s.step === 0) stage = 'queued';
       else if (s.status === 'active') stage = 'sequence';
       else stage = 'done';
-    } else if (comp && priorBy.get(p.email)) stage = 'pm';
+    } else if (comp && enrolledSet.has(p.email)) stage = 'pm';
     else if (d?.decision === 'skipped') stage = 'skipped';
     return { ...p, stage, decisionNote: d?.note || null, outlook: d?.outlook || null, checkedAt: d?.checked_at || null, edited: Object.keys(d?.drafts || {}).filter((k) => d.drafts[k]?.body),
       appEmailed: priorBy.get(p.email) || null, replied: repBy.get(p.email) || null,

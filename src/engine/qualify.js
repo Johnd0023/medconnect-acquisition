@@ -11,7 +11,9 @@ export async function loadContext() {
   const prot = await q('SELECT name, norm_name, domain FROM protected_accounts');
   const supp = await q('SELECT kind, value FROM suppressions');
   // Clients a competing agency recruits for: they run in Competition Outreach, not the Prospect Queue
-  const comp = await q(`SELECT DISTINCT employer_id FROM competitor_clients WHERE status = 'confirmed' AND employer_id IS NOT NULL`).catch(() => []);
+  const comp = await q(`SELECT DISTINCT x.employer_id FROM competitor_clients cc
+    CROSS JOIN LATERAL unnest(array_prepend(cc.employer_id, cc.linked_employer_ids)) AS x(employer_id)
+    WHERE cc.status = 'confirmed' AND cc.employer_id IS NOT NULL AND x.employer_id IS NOT NULL`).catch(() => []);
   return {
     settings,
     competitionEmployers: new Set(comp.map((r) => r.employer_id)),
