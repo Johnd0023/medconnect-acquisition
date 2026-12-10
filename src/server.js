@@ -231,6 +231,8 @@ const server = http.createServer(async (req, res) => {
 });
 
 await migrate();
+// Competitor clients run in Competition Outreach, apart from PracticeMatch prospecting
+import('./engine/campaigns.js').then((m) => m.syncCompetition()).then((r) => r.moved && console.log(`[competition] ${r.moved} unsent prospect sequence(s) moved to Competition Outreach`)).catch((e) => console.error('[competition] sync', e.message));
 await import('./engine/replies.js').then((m) => m.repairSenderBlockBounces()).then((n) => n && console.log(`Restored ${n} contacts wrongly marked bounced by a mailbox restriction`)).catch((e) => console.error('Repair failed:', e.message));
 await import('./engine/competition.js').then((m) => m.seedFromFile()).catch((e) => console.error('Competition seed failed:', e.message));
 await fillNamesFromEmail().then((n) => n && console.log(`Filled in ${n} contact names from email addresses`)).catch((e) => console.error('Name fill failed:', e.message));

@@ -8,6 +8,7 @@ import { q, one, logEvent } from '../db.js';
 import { normName, normDomain, emailDomain, isFreeMail, lines, isRelay, startOfBusinessDay } from '../util.js';
 import { domainRoot, loadContext, protectedRecipientMatch } from './qualify.js';
 import * as outlook from '../integrations/outlook.js';
+import { getSettings } from '../settings.js';
 
 export const COMMONSPIRIT_FAMILY = `CommonSpirit Health | commonspirit.org
 CommonSpirit Careers | commonspirit.careers
@@ -89,7 +90,21 @@ Thank you,
   },
 };
 
-export const CAMPAIGN_DEFAULT_SETTINGS = { approveFollowUps: true, defaultSteps: 3 };
+export const CAMPAIGN_DEFAULT_SETTINGS = { approveFollowUps: true, defaultSteps: 3, goFirst: true };
+
+/** Competition Outreach starts from the Competition emails in Settings → Email templates. */
+async function competitionTemplates() {
+  const t = (await getSettings()).templates || {};
+  const pick = (k, label) => (t[k] ? { label, subject: t[k].subject, body: t[k].body } : null);
+  const first = pick('competition_initial', 'Initial email: they have an opening');
+  return Object.fromEntries(Object.entries({
+    initial_opening: first,
+    initial_general: first && { ...first, label: 'Initial email: no opening on file' },
+    followup_1: pick('competition_followup_1', 'Follow-up 1'),
+    followup_2: pick('competition_followup_2', 'Follow-up 2 (last)'),
+  }).filter(([, v]) => v));
+}
+export const isCompetition = (camp) => camp?.settings?.kind === 'competition' || camp?.slug === 'competition';
 
 /** Create the built-in CommonSpirit campaign once. */
 export async function ensureCampaigns() {
@@ -102,7 +117,42 @@ export async function getCampaign(idOrSlug) {
     ? await one('SELECT * FROM campaigns WHERE id = $1', [Number(idOrSlug)])
     : await one('SELECT * FROM campaigns WHERE slug = $1', [String(idOrSlug)]);
   if (!c) return null;
-  return { ...c, family: c.family || (c.slug === 'commonspirit' ? COMMONSPIRIT_FAMILY : ''), settings: { ...CAMPAIGN_DEFAULT_SETTINGS, ...(c.settings || {}) }, templates: { ...COMMONSPIRIT_TEMPLATES, ...(c.templates || {}) } };
+  const comp = c.slug === 'competition' || c.settings?.kind === 'competition';
+  const base = comp ? { ...COMMONSPIRIT_TEMPLATES, ...(await competitionTemplates()) } : COMMONSPIRIT_TEMPLATES;
+  return { ...c, kind: comp ? 'competition' : 'client', family: c.family || (c.slug === 'commonspirit' ? COMMONSPIRIT_FAMILY : ''),
+    settings: { ...CAMPAIGN_DEFAULT_SETTINGS, ...(c.settings || {}), ...(comp ? { kind: 'competition' } : {}) }, templates: { ...base, ...(c.templates || {}) } };
+}
+export async function defaultTemplates(camp) {
+  return isCompetition(camp) ? { ...COMMONSPIRIT_TEMPLATES, ...(await competitionTemplates()) } : COMMONSPIRIT_TEMPLATES;
+}
+
+/* ---------------- Competition Outreach: who belongs ---------------- */
+
+/** Employers a competing agency recruits for, that you confirmed (or revealed contacts at), with the competitors' names. */
+export async function competitionEmployers() {
+  const rows = await q(`SELECT cc.employer_id AS id, string_agg(DISTINCT co.name, ', ') AS competitors
+    FROM competitor_clients cc LEFT JOIN competitor_jobs j ON j.client_id = cc.id LEFT JOIN competitors co ON co.id = j.competitor_id
+    WHERE cc.status = 'confirmed' AND cc.employer_id IS NOT NULL GROUP BY cc.employer_id`);
+  return new Map(rows.map((r) => [r.id, r.competitors || 'a competing agency']));
+}
+
+/**
+ * Move people at competitor clients into Competition Outreach. Anyone a PracticeMatch (prospect) sequence has
+ * already emailed stays there and finishes it; a prospect sequence that hasn't sent anything yet is stopped so they
+ * get the Competition emails instead (after your approval). Then the client leaves the Prospect Queue.
+ */
+export async function syncCompetition() {
+  const emps = await competitionEmployers();
+  if (!emps.size) return { moved: 0 };
+  const ids = [...emps.keys()];
+  const moved = await q(`UPDATE sequences s SET status = 'stopped', stop_reason = 'Moved to Competition Outreach', claimed_at = NULL
+    WHERE s.employer_id = ANY($1::int[]) AND s.campaign_id IS NULL AND s.status IN ('active', 'paused')
+      AND NOT EXISTS (SELECT 1 FROM messages m WHERE m.sequence_id = s.id AND m.status IN ('sent', 'dry_run')) RETURNING s.employer_id`, [ids]);
+  for (const r of moved) await logEvent(r.employer_id, 'Prospect sequence (nothing sent yet) moved to Competition Outreach');
+  const ctx = await loadContext();
+  const { requalify } = await import('./qualify.js');
+  for (const id of ids) await requalify(id, ctx);
+  return { moved: moved.length };
 }
 
 /* ---------------- who belongs to the client ---------------- */
@@ -203,15 +253,30 @@ async function familyEmployers(fam) {
   return out;
 }
 
+async function competitionGroups() {
+  const emps = await competitionEmployers();
+  if (!emps.size) return [];
+  const ids = [...emps.keys()];
+  const [es, openings, contacts] = await Promise.all([
+    q('SELECT id, name, norm_name, domain, city, state, status, decision FROM employers WHERE id = ANY($1::int[])', [ids]),
+    q(`SELECT id, employer_id, role, specialty, city, state, posted_at, first_seen, active, pm_code, contact_email, raw, url, source FROM openings WHERE employer_id = ANY($1::int[])`, [ids]),
+    q('SELECT * FROM contacts WHERE email IS NOT NULL AND employer_id = ANY($1::int[])', [ids]),
+  ]);
+  return es.map((e) => ({ employer: e, entity: `Client of ${emps.get(e.id)}`, openings: openings.filter((o) => o.employer_id === e.id),
+    contacts: contacts.filter((c) => c.employer_id === e.id && !isRelay(c.email)), named: true }));
+}
+
 /**
  * Everyone at the client the owner could email, one row per email address, with what's known about prior contact.
  * Opted-out, bounced and @practicematch.com addresses are never listed.
  */
 export async function campaignBoard(campaignId) {
   const camp = await getCampaign(campaignId);
+  const comp = isCompetition(camp);
+  if (comp) await syncCompetition();
   const fam = parseFamily(camp.family);
   const ctx = await loadContext();
-  const groups = await familyEmployers(fam);
+  const groups = comp ? await competitionGroups() : await familyEmployers(fam);
   const decisions = new Map((await q('SELECT * FROM campaign_contacts WHERE campaign_id = $1', [camp.id])).map((d) => [d.email, d]));
   const seqs = await q(`SELECT s.*, c.email, (SELECT max(m.sent_at) FROM messages m WHERE m.sequence_id = s.id AND m.status = 'sent') AS last_sent
                         FROM sequences s JOIN contacts c ON c.id = s.contact_id WHERE s.campaign_id = $1 ORDER BY s.id DESC`, [camp.id]);
@@ -229,7 +294,7 @@ export async function campaignBoard(campaignId) {
       const mine = active.filter((o) => (o.contact_email || '').toLowerCase() === email);
       const ops = (mine.length ? mine : active).sort((a, b) => new Date(b.posted_at || b.first_seen) - new Date(a.posted_at || a.first_seen));
       const row = people.get(email) || { email, contactId: c.id, employerId: g.employer.id, name: c.full_name, firstName: c.first_name, title: c.title, sources: c.sources,
-        entity: g.employer.name, matchedAs: g.entity, openings: [], otherEntities: [], freeMail: isFreeMail(email), clientEmail: isClientEmail(email, fam) };
+        entity: g.employer.name, matchedAs: g.entity, openings: [], otherEntities: [], freeMail: isFreeMail(email), clientEmail: comp ? !isFreeMail(email) : isClientEmail(email, fam) };
       if (people.has(email) && row.employerId !== g.employer.id) {
         // Same recruiter posting for several entities: keep the one with the most recent opening as the main record
         const newer = ops[0] && (!row.openings[0] || new Date(ops[0].posted_at || ops[0].first_seen) > new Date(row.openings[0].postedAt || 0));
@@ -255,7 +320,7 @@ export async function campaignBoard(campaignId) {
   const repBy = new Map(reps.map((r) => [r.email, r]));
 
   // Approved earlier but not the client's own staff (vendor recruiters): stop before anything goes out
-  for (const s of seqs) {
+  for (const s of comp ? [] : seqs) {
     if (['active', 'paused'].includes(s.status) && !people.has(s.email.toLowerCase()) && !ctx.suppressedEmails.has(s.email.toLowerCase())) {
       await q(`UPDATE sequences SET status = 'stopped', stop_reason = $2, claimed_at = NULL WHERE id = $1`, [s.id, `${s.email} isn't a ${camp.client} address (a posting for a ${camp.client} hospital, from another company)`]);
       await logEvent(s.employer_id, `${camp.name}: stopped ${s.email}, not a ${camp.client} address`);
@@ -270,13 +335,14 @@ export async function campaignBoard(campaignId) {
       else if (s.status === 'active' && s.step === 0) stage = 'queued';
       else if (s.status === 'active') stage = 'sequence';
       else stage = 'done';
-    } else if (d?.decision === 'skipped') stage = 'skipped';
+    } else if (comp && priorBy.get(p.email)) stage = 'pm';
+    else if (d?.decision === 'skipped') stage = 'skipped';
     return { ...p, stage, decisionNote: d?.note || null, outlook: d?.outlook || null, checkedAt: d?.checked_at || null, edited: Object.keys(d?.drafts || {}).filter((k) => d.drafts[k]?.body),
       appEmailed: priorBy.get(p.email) || null, replied: repBy.get(p.email) || null,
       seq: s ? { id: s.id, step: s.step, maxSteps: s.max_steps, editing: s.editing, status: s.status, nextAt: s.next_at, approvedStep: s.approved_step, stopReason: s.stop_reason, holdNote: s.hold_note, lastSent: s.last_sent, replied: s.replied } : null };
   }).sort((a, b) => new Date(b.openings[0]?.postedAt || 0) - new Date(a.openings[0]?.postedAt || 0) || a.entity.localeCompare(b.entity));
   noContact.sort((a, b) => new Date(b.openings[0]?.postedAt || 0) - new Date(a.openings[0]?.postedAt || 0));
-  const counts = { review: 0, followup: 0, queued: 0, sequence: 0, done: 0, skipped: 0 };
+  const counts = { review: 0, followup: 0, queued: 0, sequence: 0, done: 0, skipped: 0, pm: 0 };
   for (const r of rows) counts[r.stage]++;
   counts.nocontact = noContact.length;
   const sentToday = (await one(`SELECT count(*)::int AS n FROM messages m JOIN sequences s ON s.id = m.sequence_id WHERE s.campaign_id = $1 AND m.status IN ('sent','dry_run') AND m.sent_at >= $2`, [camp.id, startOfBusinessDay()])).n;
@@ -293,7 +359,16 @@ export async function pendingCount() {
   pendingCache = { at: Date.now(), n: b.counts.review + b.counts.followup };
   return pendingCache.n;
 }
-export function setPendingFromBoard(b) { pendingCache = { at: Date.now(), n: b.counts.review + b.counts.followup }; }
+export function setPendingFromBoard(b) { if (!isCompetition(b.campaign)) pendingCache = { at: Date.now(), n: b.counts.review + b.counts.followup }; }
+let compPending = { at: 0, n: 0 };
+export async function competitionPending() {
+  if (Date.now() - compPending.at < 120000) return compPending.n;
+  const camp = await getCampaign('competition');
+  if (!camp) return 0;
+  const b = await campaignBoard(camp.id);
+  compPending = { at: Date.now(), n: b.counts.review + b.counts.followup };
+  return compPending.n;
+}
 
 /* ---------------- Outlook history ---------------- */
 
@@ -330,6 +405,7 @@ export async function approvePeople(campaignId, emails, steps = null) {
     if (!r) { skipped.push(`${raw} (not on the list, opted out, or a PracticeMatch address)`); continue; }
     if (r.seq && (r.seq.status === 'active' || r.seq.status === 'paused')) { skipped.push(`${r.email} (already in the campaign)`); continue; }
     if (r.seq) { skipped.push(`${r.email} (already received the campaign)`); continue; }
+    if (r.stage === 'pm') { skipped.push(`${r.email} (already emailed by PracticeMatch outreach; that sequence finishes first)`); continue; }
     const busy = await one(`SELECT 1 FROM sequences WHERE contact_id = $1 AND status = 'active'`, [r.contactId]);
     if (busy) { skipped.push(`${r.email} (in a regular outreach sequence right now)`); continue; }
     const want = steps && typeof steps === 'object' ? steps[r.email] : steps;

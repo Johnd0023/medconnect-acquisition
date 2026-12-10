@@ -227,7 +227,7 @@ const TZ = "America/New_York";
 const fmtDay = (d) => d ? new Date(d).toLocaleDateString("en-US", { timeZone: TZ, weekday: "short", month: "short", day: "numeric" }) : "—";
 const fmtShort = (d) => d ? new Date(d).toLocaleDateString("en-US", { timeZone: TZ, month: "short", day: "numeric" }) : "—";
 const fmtTime = (d) => d ? new Date(d).toLocaleString("en-US", { timeZone: TZ, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "—";
-const VIEWS = [["today", "Today's Opportunities"], ["queue", "Prospect Queue"], ["outreach", "Outreach Activity"], ["responses", "Response Queue"], ["campaign", "CommonSpirit MSA"], ["competition", "Competition"], ["optouts", "Opt-outs"], ["contacts", "Client Contacts"], ["performance", "Performance"], ["settings", "Settings"]];
+const VIEWS = [["today", "Today's Opportunities"], ["queue", "Prospect Queue"], ["outreach", "Outreach Activity"], ["responses", "Response Queue"], ["campaign", "CommonSpirit MSA"], ["competition", "Competition"], ["compout", "Competition Outreach"], ["optouts", "Opt-outs"], ["contacts", "Client Contacts"], ["performance", "Performance"], ["settings", "Settings"]];
 const CAT_LABEL = { interested: "Interested", not_now: "Not right now", referral: "Referral", wrong_contact: "Wrong contact", opt_out: "Opt-out", ooo: "Out of office", bounce: "Bounced", other: "Other reply" };
 const CAT_PILL = { interested: "p-good", referral: "p-info", not_now: "p-mute", wrong_contact: "p-warn", opt_out: "p-bad", ooo: "p-mute", bounce: "p-bad", other: "p-mute" };
 let ui = { cf: { q: "", source: "", status: "", state: "", direct: false }, cpage: 0, queueTab: "review", drawer: null, tpl: "initial_opening", overview: null, settingsData: null };
@@ -285,7 +285,7 @@ async function renderNav() {
   const o = ui.overview;
   const v = view();
   const c = o?.counts || {};
-  const badge = o ? { today: o.fresh.length, queue: (c.ready || 0) + (c.review || 0) + (c.contact || 0), outreach: o.send.due, responses: o.totals.unhandled, contacts: o.totals.contacts, optouts: o.totals.optouts, campaign: o.totals.campaign, competition: o.totals.competition } : {};
+  const badge = o ? { today: o.fresh.length, queue: (c.ready || 0) + (c.review || 0) + (c.contact || 0), outreach: o.send.due, responses: o.totals.unhandled, contacts: o.totals.contacts, optouts: o.totals.optouts, campaign: o.totals.campaign, competition: o.totals.competition, compout: o.totals.compout } : {};
   document.getElementById("nav").innerHTML = VIEWS.map(([k, l]) => `<a href="#${k}"${v === k ? ' aria-current="page"' : ""}><span>${l}</span>${badge[k] !== undefined ? `<span class="count">${badge[k]}</span>` : ""}</a>`).join("");
   if (!o) return;
   const s = o.send;
@@ -722,14 +722,18 @@ async function loadCampPreview() {
   try { P.data = await api(`/api/campaigns/${ui.campId}/preview?email=${encodeURIComponent(P.email)}&step=${P.step}`); } catch (e) { toast(e.message, true); ui.camp.preview = null; }
 }
 async function renderCampaign() {
-  const d = (ui.campPre && await ui.campPre) || await api("/api/campaigns/commonspirit"); ui.campPre = null;
+  const slug = view() === "compout" ? "competition" : "commonspirit";
+  const d = (ui.campPre && await ui.campPre) || await api(`/api/campaigns/${slug}`); ui.campPre = null;
+  if (ui.campSlug !== slug) { ui.campSlug = slug; ui.camp = null; }
   ui.campId = d.campaign.id; ui.campClient = d.campaign.client;
+  const comp = d.campaign.kind === "competition";
   const C = (ui.camp ||= { tab: "review", sel: new Set(), fsel: new Set(), q: "", lim: 50, preview: null });
   if (C.preview && !C.preview.data) await loadCampPreview();
   const camp = d.campaign; const cnt = d.counts;
   const qq = C.q.trim().toLowerCase();
   const rows = d.rows.filter((r) => r.stage === C.tab && (!qq || [r.name, r.email, r.entity, r.title, ...r.openings.map((o) => `${o.specialty} ${o.role} ${o.city} ${o.state}`)].join(" ").toLowerCase().includes(qq)));
-  const tiles = CSTAGES.map(([k, l, s]) => `<button class="kpi" data-ctab="${k}" aria-pressed="${C.tab === k}" style="text-align:left;cursor:pointer;font:inherit;${C.tab === k ? "outline:2px solid var(--accent);" : ""}"><span class="l">${l}</span><span class="v">${k === "setup" ? "⚙" : k === "emails" ? "✉" : cnt[k] ?? 0}</span><span class="s">${s}</span></button>`).join("");
+  const stages = comp ? [...CSTAGES.slice(0, 5), ["pm", "Emailed by PracticeMatch", "Already in a PracticeMatch sequence. It finishes there, so no one is emailed twice."], ...CSTAGES.slice(5)] : CSTAGES;
+  const tiles = stages.map(([k, l, s]) => `<button class="kpi" data-ctab="${k}" aria-pressed="${C.tab === k}" style="text-align:left;cursor:pointer;font:inherit;${C.tab === k ? "outline:2px solid var(--accent);" : ""}"><span class="l">${l}</span><span class="v">${k === "setup" ? "⚙" : k === "emails" ? "✉" : cnt[k] ?? 0}</span><span class="s">${s}</span></button>`).join("");
   const warn = [!d.outlookConnected ? '<div class="banner" style="background:var(--warn-soft,#fff7e6);border:1px solid rgba(245,158,11,.35);border-radius:10px;padding:10px 14px">Outlook isn\'t connected, so earlier emails can\'t be checked. Connect it in Settings → Integrations.</div>' : "",
     !camp.active ? '<div style="background:var(--bad-soft);border:1px solid rgba(239,68,68,.35);border-radius:10px;padding:10px 14px"><b>Campaign paused.</b> Approved emails wait here until you resume it.</div>' : ""].join("");
   let body = "";
@@ -750,6 +754,9 @@ async function renderCampaign() {
       <thead><tr><th><input type="checkbox" data-fselall aria-label="Select all" ${rows.every((r) => C.fsel.has(r.seq.id)) ? "checked" : ""}></th><th>Contact</th><th>Entity</th><th>Before you approve</th><th></th></tr></thead><tbody>
       ${rows.map((r) => `<tr><td><input type="checkbox" data-fsel="${r.seq.id}" aria-label="Select ${esc(r.name || r.email)}" ${C.fsel.has(r.seq.id) ? "checked" : ""}></td><td>${campWho(r)}<div class="sub">Follow-up ${r.seq.step} due · last email ${fmtShort(r.seq.lastSent)}</div>${seqStepsSelect(r)}</td><td>${campWhere(r)}</td><td>${campChecks(r)}</td>
         <td><div class="actions" style="flex-direction:column;align-items:stretch"><button class="btn sm" data-cprev="${esc(r.email)}" data-step="${r.seq.step}">Preview follow-up</button>${editBtn(r)}<button class="btn sm danger" data-cstop="${r.seq.id}">Stop</button></div></td></tr>${campPreviewRow(r, 5)}`).join("")}</tbody></table></div>` : '<div class="empty">No follow-ups waiting for you.</div>'}</section>`;
+  } else if (C.tab === "pm") {
+    body = `<section class="card"><div class="ch"><h2>Emailed by PracticeMatch · ${rows.length}</h2>${searchBox}</div><div class="cb sub" style="padding-top:0">These people already got a PracticeMatch outreach email, so they finish that sequence instead of getting the Competition emails.</div>${rows.length ? `<div class="tablewrap"><table class="ctable"><colgroup><col style="width:26%"><col style="width:32%"><col><col style="width:140px"></colgroup><tbody>
+      ${rows.map((r) => `<tr><td>${campWho(r)}</td><td>${campWhere(r)}</td><td class="sm">PracticeMatch email sent ${fmtShort(r.appEmailed.at)}${r.appEmailed.n > 1 ? ` · ${r.appEmailed.n} emails` : ""}${r.replied ? `<div><span class="pill ${CAT_PILL[r.replied.category] || "p-info"}">${esc(CAT_LABEL[r.replied.category] || "Replied")}</span></div>` : ""}</td><td><button class="btn sm" data-copen="${r.employerId}">Open client</button></td></tr>`).join("")}</tbody></table></div>` : '<div class="empty">Nobody here.</div>'}</section>`;
   } else if (["queued", "sequence", "done"].includes(C.tab)) {
     body = `<section class="card"><div class="ch"><h2>${CSTAGES.find((x) => x[0] === C.tab)[1]} · ${rows.length}</h2>${searchBox}</div>${rows.length ? `<div class="tablewrap"><table class="ctable"><colgroup><col style="width:24%"><col style="width:28%"><col><col style="width:185px"></colgroup><tbody>
       ${rows.map((r) => `<tr><td>${campWho(r)}</td><td>${campWhere(r)}</td><td class="sm">${r.seq.status === "active" ? (r.seq.editing ? `<span class="pill p-warn">Paused while you edit</span> ` : "") + (r.seq.step === 0 ? `Initial email approved, waiting to send` : `Follow-up ${r.seq.step} on ${fmtShort(r.seq.nextAt)}${r.seq.approvedStep >= r.seq.step ? " (approved)" : " (needs your OK when due)"}`) : esc(r.seq.stopReason || r.seq.status)}${r.seq.lastSent ? `<div class="sub">Last email ${fmtShort(r.seq.lastSent)}</div>` : ""}${r.replied ? `<div><span class="pill ${CAT_PILL[r.replied.category] || "p-info"}">${esc(CAT_LABEL[r.replied.category] || "Replied")}</span></div>` : ""}${r.seq.status === "active" || /as you chose|you chose/.test(r.seq.stopReason || "") ? seqStepsSelect(r) : ""}</td>
@@ -782,14 +789,15 @@ async function renderCampaign() {
     const T = camp.templates;
     body = `<section class="card"><div class="ch"><h2>Campaign settings</h2></div><div class="cb form">
       <div class="field"><label for="cs-name">Campaign name</label><input type="text" id="cs-name" value="${esc(camp.name)}"></div>
-      <div class="field"><label for="cs-client">Client name in emails ({{client}})</label><input type="text" id="cs-client" value="${esc(camp.client)}"></div>
+      ${comp ? "" : `<div class="field"><label for="cs-client">Client name in emails ({{client}})</label><input type="text" id="cs-client" value="${esc(camp.client)}"></div>`}
       <div class="field"><label for="cs-steps">Default emails per person</label><select id="cs-steps">${stepOpts(camp.settings.defaultSteps)}</select><span class="hint">What each person's dropdown starts on in To review. Change it per person before or after approving.</span></div>
       <div class="field"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="cs-appf" ${camp.settings.approveFollowUps ? "checked" : ""} style="width:auto"> Approve each follow-up too</label><span class="hint">On: each follow-up waits for your OK when it's due. Off: approving someone approves all 3 emails.</span></div>
-      <div class="field" style="grid-column:1/-1"><label for="cs-family">${esc(camp.client)} entities, one per line: <span class="mono">Name | domain.com</span>. End a name with <span class="mono">*</span> to match names that start with it.</label><textarea id="cs-family" style="min-height:260px">${esc(camp.family)}</textarea><span class="hint">${d.entities} employer records in your database match today. Anyone at these names or email domains shows up in To review, including clients that are protected or suppressed for prospecting.</span></div>
+      <div class="field"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="cs-first" ${camp.settings.goFirst !== false ? "checked" : ""} style="width:auto"> Send before PracticeMatch emails</label><span class="hint">On: approved ${esc(camp.name)} emails go out ahead of PracticeMatch prospect emails each day (only your ⚡ Send first emails go before them). Off: they take their turn with everything else.</span></div>
+      ${comp ? `<div class="field" style="grid-column:1/-1"><span class="hint">Who's on this list: everyone at clients you confirm in Competition (or reveal contacts at). PracticeMatch contacts at those clients come over too, unless a PracticeMatch email already went to them.</span></div>` : `<div class="field" style="grid-column:1/-1"><label for="cs-family">${esc(camp.client)} entities, one per line: <span class="mono">Name | domain.com</span>. End a name with <span class="mono">*</span> to match names that start with it.</label><textarea id="cs-family" style="min-height:260px">${esc(camp.family)}</textarea><span class="hint">${d.entities} employer records in your database match today. Anyone at these names or email domains shows up in To review, including clients that are protected or suppressed for prospecting.</span></div>`}
     </div></section>
     <div class="actions"><button class="btn primary" data-cact="saveSetup">Save settings</button></div>`;
   }
-  return `<div class="head"><div><h1>${esc(camp.name)}</h1><p>Recruiters and hiring contacts at ${esc(camp.client)} and its entities. This runs separately from prospect outreach, where these clients stay protected. Nothing sends until you approve that email, and right before each one goes out, Outlook is searched again for any email with that person since you approved.</p></div>
+  return `<div class="head"><div><h1>${esc(camp.name)}</h1><p>${comp ? "People at clients a competing agency recruits for. Separate from PracticeMatch prospecting, with its own 3 emails." : `Recruiters and hiring contacts at ${esc(camp.client)} and its entities. This runs separately from prospect outreach, where these clients stay protected.`} Nothing sends until you approve that email, and right before each one goes out, Outlook is searched again for any email with that person since you approved.</p></div>
     <div class="actions"><span class="sub">${d.sentToday} campaign email${d.sentToday === 1 ? "" : "s"} today${d.dryRun ? " (dry run)" : ""} · uses your daily cap, no separate limit</span><span class="pill ${camp.active ? "p-good" : "p-bad"}">${camp.active ? "Active" : "Paused"}</span><button class="btn" data-cact="toggle">${camp.active ? "Pause campaign" : "Resume campaign"}</button><button class="btn" data-cact="checkAll" ${d.outlookConnected ? "" : "disabled"}>Check Outlook for everyone</button></div></div>
     ${modeBanner(ui.overview?.mode)}${warn}
     <div class="kpis" role="group" aria-label="Campaign stages">${tiles}</div>
@@ -844,7 +852,7 @@ async function campaignClick(t) {
     case "resetDraft": { const P = C.preview; await act(api(`/api/campaigns/${id}/draft`, { method: "DELETE", body: { email: P.email, step: P.step } })); P.data = null; renderAll(); return true; }
     case "saveSetup": {
       const v = (x) => document.getElementById(x)?.value;
-      act(api(`/api/campaigns/${id}`, { method: "PUT", body: { name: v("cs-name"), client: v("cs-client"), family: v("cs-family"), settings: { defaultSteps: Number(v("cs-steps")), approveFollowUps: document.getElementById("cs-appf").checked } } }));
+      act(api(`/api/campaigns/${id}`, { method: "PUT", body: { name: v("cs-name"), ...(document.getElementById("cs-client") ? { client: v("cs-client") } : {}), ...(document.getElementById("cs-family") ? { family: v("cs-family") } : {}), settings: { defaultSteps: Number(v("cs-steps")), approveFollowUps: document.getElementById("cs-appf").checked, goFirst: document.getElementById("cs-first").checked } } }));
       return true;
     }
   }
@@ -950,7 +958,7 @@ function emailEditor(e, p) {
 function contactPreview(p) {
   if (!p) return '<div class="sub" style="margin:4px 0 12px">Loading email…</div>';
   const which = p.step === 0 ? "Email one" : "Follow-up " + p.step;
-  const when = p.finished ? `Their sequence is finished (${esc(p.status)}); this is email one for reference` : p.status === "active" ? `${which} · next send ${fmtTime(p.nextAt)}` : p.status === "paused" ? `${which} · paused` : `${which} · not started yet`;
+  const when = (p.finished ? `Their sequence is finished (${esc(p.status)}); this is email one for reference` : p.status === "active" ? `${which} · next send ${fmtTime(p.nextAt)}` : p.status === "paused" ? `${which} · paused` : `${which} · not started yet`) + (p.sequence ? ` · ${esc(p.sequence)}` : "");
   return `<div style="margin:4px 0 14px"><div class="sub">${when}</div><div class="email${p.html ? " rich" : ""}"><div class="subj">${esc(p.subject)}</div>${p.html || esc(p.body)}${p.attachment ? `<div class="sub" style="margin-top:8px">📎 ${esc(p.attachment)}</div>` : ""}</div>${p.missing?.length ? `<span class="pill p-warn">Can't send yet. Missing: ${esc(p.missing.join(", "))}</span>` : ""}</div>`;
 }
 async function renderDrawer() {
@@ -967,11 +975,12 @@ async function renderDrawer() {
   <div class="actions">${e.status !== "protected" && e.decision !== "suppressed" && e.bucket !== "suppressed" ? `<button class="btn sm primary" data-emp="${e.id}" data-a="sendFirst" title="Approve, enroll and send this client's email before anyone else's">⚡ Send first</button>` : ""}${rowActions(fakeRow)}${e.status !== "protected" && e.decision !== "suppressed" ? `<button class="btn sm" data-emp="${e.id}" data-a="hold">Hold</button><button class="btn sm danger" data-emp="${e.id}" data-a="protect">Mark as current client</button>` : ""}</div></div>
   <div class="ds"><h3>Openings · ${d.openings.filter((o) => o.active).length} active</h3>${d.openings.length ? `<div class="tablewrap"><table><thead><tr><th>Role</th><th>Location</th><th>Posted</th><th>Listing</th></tr></thead><tbody>${d.openings.map((o) => `<tr${o.active ? "" : ' style="opacity:.55"'}><td>${esc(o.specialty)} ${esc(o.role)}${o.restriction ? `<div class="sub" style="color:var(--warn)">"${esc(o.restriction)}"</div>` : ""}</td><td>${esc(o.city || "")}${o.state ? ", " + esc(o.state) : ""}</td><td class="n">${fmtShort(o.posted_at)}</td><td class="mono"><span class="src pm">PM</span>${o.url ? `<a href="${esc(o.url)}" target="_blank" rel="noopener">${esc(o.pm_code || o.external_id)}</a>` : esc(o.pm_code || o.external_id)}${o.contact_email ? `<div class="sub">${esc(o.contact_email)}</div>` : ""}</td></tr>`).join("")}</tbody></table></div>` : '<p class="sub" style="margin:0">No PracticeMatch listing. Found through Lusha.</p>'}</div>
   <div class="ds"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3>Contacts · ${d.contacts.length}</h3>${e.domain || !d.contacts.length ? `<button class="btn sm" data-emp="${e.id}" data-a="enrich">Find via Lusha</button>` : ""}</div>
+  ${d.competition ? `<div class="sub" style="color:var(--accent)">Competitor client: new contacts here get the Competition emails after you approve them in <a href="#compout">Competition Outreach</a>. Anyone already emailed by PracticeMatch finishes that sequence.</div>` : ""}
   <div class="sub">${d.mode === "together" ? "Ticked contacts get one email together." : d.mode === "single" ? "Only the first ticked contact is emailed." : "Each ticked contact gets their own email about their own postings."} Change this in Settings → Sending limits.</div>
   ${d.contacts.map((c) => `<div class="contact${c.selected ? " sel" : ""}"><input type="checkbox" id="ct-${c.id}" data-pick="${c.id}" data-emp-id="${e.id}" ${c.selected ? "checked" : ""} ${c.usable && !c.inSequence ? "" : "disabled"} aria-label="Email ${esc(c.full_name || c.email)}"><label for="ct-${c.id}"><b>${esc(c.full_name || c.email)}</b>${c.title ? " · " + esc(c.title) : ""}<div class="sub mono">${esc(c.email || "no email")}${c.phone ? " · " + esc(c.phone) : ""}${c.email_confidence ? " · " + esc(c.email_confidence) : ""}</div>${c.postings?.length ? `<div class="sub">Posted: ${esc(c.postings.join(", "))}</div>` : ""}${c.inSequence ? `<div class="sub"><span class="pill p-info">In sequence · ${esc(c.inSequence)}</span></div>` : ""}${c.usable ? "" : `<div class="sub">${esc(c.unusableReason)}</div>`}</label><span style="display:flex;flex-direction:column;align-items:flex-end;gap:6px">${srcChips(c.sources)}${c.email ? `<button class="btn sm" data-cpv="${c.id}" data-emp-id="${e.id}">${ui.cpv?.cid === c.id ? "Hide email" : "Preview email"}</button>` : ""}</span></div>${ui.cpv?.cid === c.id && ui.cpv.emp === e.id ? contactPreview(ui.cpv.data) : ""}`).join("") || '<p class="sub" style="margin:0">No contacts yet.</p>'}
   <details><summary class="sub" style="cursor:pointer">Add a contact by hand</summary><div class="form" style="margin-top:8px"><div class="field"><label for="nc-name">Name</label><input type="text" id="nc-name"></div><div class="field"><label for="nc-title">Title</label><input type="text" id="nc-title"></div><div class="field"><label for="nc-email">Email</label><input type="text" id="nc-email"></div></div><div class="actions" style="margin-top:8px"><button class="btn sm" data-emp="${e.id}" data-a="addContact">Add contact</button></div></details></div>
   <div class="ds"><h3>${d.previews.length > 1 ? `Emails · ${d.previews.length}` : "Email"}</h3>
-  ${d.previews.length ? d.previews.map((p) => `<div class="sub">To <b>${esc(p.names)}</b>${p.to && p.to !== p.names ? ` <span class="mono">${esc(p.to)}</span>` : ""}${p.status ? ` · <span class="pill ${p.status === "active" ? "p-info" : "p-warn"}">${p.status === "active" ? "Next send " + fmtTime(p.nextAt) : esc(p.stopReason || "paused")}</span>` : p.queued ? ` · <span class="pill p-warn">Ticked · not started yet</span> <button class="btn sm primary" data-emp="${e.id}" data-a="enroll" title="Start the sequence for the ticked contacts who aren't in one yet">Start their emails</button>` : ` · ${esc(p.template)}`}</div><div class="email${p.html ? " rich" : ""}"><div class="subj">${esc(p.subject)}</div>${p.html || esc(p.body)}${p.attachment ? `<div class="sub" style="margin-top:8px">📎 ${esc(p.attachment)}</div>` : ""}</div>${emailEditor(e, p)}${p.missing.length ? `<span class="pill p-warn">Can't send yet. Missing: ${esc(p.missing.join(", "))}</span>` : ""}`).join("") : (d.seqs.length ? "" : '<p class="sub" style="margin:0">Tick a contact with an email to preview outreach.</p>')}
+  ${d.previews.length ? d.previews.map((p) => `<div class="sub">${p.sequence ? `<span class="pill p-mute">${esc(p.sequence)}</span> ` : ""}To <b>${esc(p.names)}</b>${p.to && p.to !== p.names ? ` <span class="mono">${esc(p.to)}</span>` : ""}${p.status ? ` · <span class="pill ${p.status === "active" ? "p-info" : "p-warn"}">${p.status === "active" ? "Next send " + fmtTime(p.nextAt) : esc(p.stopReason || "paused")}</span>` : p.queued ? ` · <span class="pill p-warn">Ticked · not started yet</span> <button class="btn sm primary" data-emp="${e.id}" data-a="enroll" title="Start the sequence for the ticked contacts who aren't in one yet">Start their emails</button>` : ` · ${esc(p.template)}`}</div><div class="email${p.html ? " rich" : ""}"><div class="subj">${esc(p.subject)}</div>${p.html || esc(p.body)}${p.attachment ? `<div class="sub" style="margin-top:8px">📎 ${esc(p.attachment)}</div>` : ""}</div>${emailEditor(e, p)}${p.missing.length ? `<span class="pill p-warn">Can't send yet. Missing: ${esc(p.missing.join(", "))}</span>` : ""}`).join("") : (d.seqs.length ? "" : '<p class="sub" style="margin:0">Tick a contact with an email to preview outreach.</p>')}
   ${d.seqs.length ? `<div class="tablewrap"><table><thead><tr><th>Sequence</th><th>Step</th><th>Status</th></tr></thead><tbody>${d.seqs.map((x) => `<tr><td>${esc(x.contactNames)}</td><td class="n">${Math.min(x.step + (x.status === "completed" ? 0 : 1), 3)}/3</td><td><span class="pill ${x.status === "active" ? "p-info" : x.status === "paused" ? "p-warn" : "p-mute"}">${esc(x.status)}</span>${x.stop_reason ? `<div class="sub">${esc(x.stop_reason)}</div>` : ""}</td></tr>`).join("")}</tbody></table></div>` : ""}
   ${d.messages.length || d.replies.length ? `<div class="tablewrap"><table><tbody>${d.messages.map((m) => `<tr><td class="n">${fmtShort(m.sent_at)}</td><td>${m.step === 0 ? "Initial" : "Follow-up " + m.step}<div class="sub mono">${esc(m.to_email)}</div></td><td>${esc(m.subject)} ${m.status !== "sent" ? `<span class="pill ${m.status === "failed" ? "p-bad" : "p-warn"}">${m.status === "failed" ? "Failed" : "Dry run"}</span>` : ""}${m.opened_at || m.clicked_at ? ` <span class="pill p-info" title="First opened ${fmtTime(m.opened_at || m.clicked_at)}">Opened</span>` : ""}${m.clicked_at ? ` <span class="pill p-good" title="Brochure clicked ${fmtTime(m.clicked_at)}">Clicked</span>` : ""}</td></tr>`).join("")}${d.replies.map((r) => `<tr><td class="n">${fmtShort(r.received_at)}</td><td>Reply<div class="sub mono">${esc(r.from_email || "")}</div></td><td><span class="pill ${CAT_PILL[r.category]}">${CAT_LABEL[r.category]}</span> ${esc((r.body_preview || "").slice(0, 160))}</td></tr>`).join("")}</tbody></table></div>` : ""}</div>
   <div class="ds"><h3>Notes</h3>${(e.notes || []).map((n) => `<div class="sub">${fmtShort(n.at)}: ${esc(n.text)}</div>`).join("")}<div style="display:flex;gap:8px"><input type="text" id="note-in" placeholder="Add a qualification note"><button class="btn sm" data-emp="${e.id}" data-a="note">Add</button></div></div>
@@ -1000,7 +1009,7 @@ function compClientRow(c, D) {
   const editing = D.edit === c.id;
   const who = editing
     ? `<div class="field"><input type="text" id="cc-name-${c.id}" value="${esc(c.name)}" aria-label="Client name"><input type="text" id="cc-dom-${c.id}" value="${esc(c.domain || "")}" placeholder="website, e.g. colquittregional.com" aria-label="Client website"><div class="actions"><button class="btn sm primary" data-cc="save" data-id="${c.id}">Save</button><button class="btn sm" data-cc="cancelEdit" data-id="${c.id}">Cancel</button></div><span class="hint">Typing the name of another client merges the two.</span></div>`
-    : `<b>${esc(c.name)}</b>${c.domain ? `<div class="sub">${esc(c.domain)}</div>` : '<div class="sub">Website not known yet</div>'}${c.protectedAs ? `<div><span class="pill p-bad" title="On your protected list">Already your client: ${esc(c.protectedAs)}</span></div>` : ""}<div class="sub">From ${esc(c.competitors.join(", "))}</div>`;
+    : `<b>${esc(c.name)}</b>${c.domain ? `<div class="sub">${esc(c.domain)}</div>` : '<div class="sub">Website not known yet</div>'}${c.protectedAs ? `<div><span class="pill p-bad" title="On your protected list">Already your client: ${esc(c.protectedAs)}</span></div>` : ""}<div class="sub">From ${esc(c.competitors.join(", "))}</div>${c.practiceMatch ? `<div><span class="pill p-info" title="PracticeMatch contacts are usually more accurate than Lusha">Also in PracticeMatch${c.practiceMatch.name !== c.name ? `: ${esc(c.practiceMatch.name)}` : ""} · ${c.practiceMatch.contacts} contact${c.practiceMatch.contacts === 1 ? "" : "s"}${c.practiceMatch.openings ? `, ${c.practiceMatch.openings} posting${c.practiceMatch.openings === 1 ? "" : "s"}` : ""}</span></div>` : ""}`;
   const jobs = `${c.jobCount} posting${c.jobCount === 1 ? "" : "s"}${c.locations.length ? ` · ${esc(c.locations.slice(0, 3).join("; "))}${c.locations.length > 3 ? "…" : ""}` : ""}<div class="sub">Newest ${fmtShort(c.newest)}</div>
     <details${P.has(c.id) ? " open" : ""} data-ccopen="${c.id}"><summary class="sub" style="cursor:pointer">Show postings</summary>${c.jobs.map((j) => `<div class="sm" style="margin-top:6px">${j.url ? `<a href="${esc(j.url)}" target="_blank" rel="noopener">${esc(j.title)}</a>` : esc(j.title)}<div class="sub">${esc([j.city, j.state].filter(Boolean).join(", "))}${j.pay ? ` · ${esc(j.pay)}` : ""} · ${fmtShort(j.postedAt)} · ${confPill(j.confidence)}</div></div>`).join("")}</details>`;
   const why = `${confPill(c.confidence)}<div class="sm" style="margin-top:4px">${esc(c.evidence || c.jobs.find((j) => j.evidence)?.evidence || "")}</div>`;
@@ -1022,7 +1031,7 @@ async function renderCompetition() {
   D.lusha = d.lushaReady;
   const qq = D.q.trim().toLowerCase();
   const match = (c) => !qq || [c.name, c.domain, ...c.locations, ...c.jobs.map((j) => j.title)].join(" ").toLowerCase().includes(qq);
-  const tabs = [["review", "To review", d.counts.review, "Likely clients waiting for your OK"], ["pipeline", "In pipeline", d.counts.pipeline, "Confirmed, in your Prospect Queue"], ["unknown", "Client unknown", d.counts.unknown, "Postings with no client found yet"], ["rejected", "Not a match", d.counts.rejected, "Clients you ruled out"], ["setup", "Settings", "⚙", "Daily scan time and research limit"]];
+  const tabs = [["review", "To review", d.counts.review, "Likely clients waiting for your OK"], ["pipeline", "In pipeline", d.counts.pipeline, "Confirmed, in Competition Outreach"], ["unknown", "Client unknown", d.counts.unknown, "Postings with no client found yet"], ["rejected", "Not a match", d.counts.rejected, "Clients you ruled out"], ["setup", "Settings", "⚙", "Daily scan time and research limit"]];
   const tiles = tabs.map(([k, l, n, s]) => `<button class="kpi" data-comptab="${k}" aria-pressed="${D.tab === k}" style="text-align:left;cursor:pointer;font:inherit;${D.tab === k ? "outline:2px solid var(--accent);" : ""}"><span class="l">${l}</span><span class="v">${n}</span><span class="s">${s}</span></button>`).join("");
   const search = `<input type="text" id="compq" placeholder="Search client, city or job" value="${esc(D.q)}" style="max-width:300px">`;
   let body = "";
@@ -1087,18 +1096,18 @@ async function competitionClick(t) {
 
 async function renderAll() {
   try {
-    const pre = view() === "campaign" ? api("/api/campaigns/commonspirit").catch(() => null) : null;
+    const pre = view() === "campaign" ? api("/api/campaigns/commonspirit").catch(() => null) : view() === "compout" ? api("/api/campaigns/competition").catch(() => null) : null;
     ui.overview = await api("/api/overview");
     ui.campPre = pre;
     await renderNav();
     const v = view();
-    const html = await ({ today: renderToday, queue: renderQueue, outreach: renderOutreach, responses: renderResponses, campaign: renderCampaign, competition: renderCompetition, optouts: renderOptouts, contacts: renderContacts, performance: renderPerformance, settings: renderSettings })[v]();
+    const html = await ({ today: renderToday, queue: renderQueue, outreach: renderOutreach, responses: renderResponses, campaign: renderCampaign, compout: renderCampaign, competition: renderCompetition, optouts: renderOptouts, contacts: renderContacts, performance: renderPerformance, settings: renderSettings })[v]();
     const m = document.getElementById("main");
     const focusId = document.activeElement?.id; const pos = document.activeElement?.selectionStart;
     m.innerHTML = html;
     if (focusId === "qsearch" || focusId === "cq" || focusId === "ooq" || focusId === "campq" || focusId === "compq") { const el = document.getElementById(focusId); if (el) { el.focus(); try { el.setSelectionRange(pos, pos); } catch {} } }
     if (v === "settings") { await fillBookmarklet(); previewTemplate(); }
-    if (v === "campaign" && ui.camp?.tab === "emails") campTemplatePreview();
+    if ((v === "campaign" || v === "compout") && ui.camp?.tab === "emails") campTemplatePreview();
     await renderDrawer();
   } catch (e) { toast(e.message, true); }
 }
@@ -1126,7 +1135,7 @@ async function saveSetting(patch, quiet) {
 
 document.addEventListener("click", async (ev) => {
   const t = ev.target;
-  if (view() === "campaign" && ui.camp && !t.closest(".drawer") && await campaignClick(t)) return;
+  if ((view() === "campaign" || view() === "compout") && ui.camp && !t.closest(".drawer") && await campaignClick(t)) return;
   if (view() === "competition" && !t.closest(".drawer") && await competitionClick(t)) return;
   const tab = t.closest("[data-tab]"); if (tab) { ui.queueTab = tab.dataset.tab; return renderAll(); }
   const tp = t.closest("[data-tpl]"); if (tp) { ui.tpl = tp.dataset.tpl; return renderAll(); }
@@ -1232,7 +1241,7 @@ document.addEventListener("click", async (ev) => {
 
 document.addEventListener("change", async (ev) => {
   const t = ev.target;
-  if (view() === "campaign" && campaignChange(t)) return;
+  if ((view() === "campaign" || view() === "compout") && campaignChange(t)) return;
   if (t.id === "bro-file" && t.files?.[0]) {
     const f = t.files[0];
     if (f.size > 3 * 1024 * 1024) { t.value = ""; return toast(`That file is ${(f.size / 1048576).toFixed(1)} MB. Keep it under 3 MB.`, true); }
@@ -1291,7 +1300,7 @@ document.addEventListener("input", (ev) => {
 });
 document.addEventListener("keydown", (ev) => { if (ev.key === "Escape" && ui.drawer) { ui.drawer = null; ui.editing = null; ui.renaming = null; renderDrawer(); } });
 window.addEventListener("hashchange", () => { renderAll(); window.scrollTo(0, 0); });
-setInterval(() => { if (!document.hidden && !ui.drawer && !["settings", "campaign"].includes(view()) && document.activeElement?.tagName !== "INPUT") renderAll(); }, 60000);
+setInterval(() => { if (!document.hidden && !ui.drawer && !["settings", "campaign", "compout"].includes(view()) && document.activeElement?.tagName !== "INPUT") renderAll(); }, 60000);
 renderAll();
 </script>
 

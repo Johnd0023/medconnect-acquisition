@@ -5,7 +5,7 @@ import { cfg } from '../config.js';
 import { getSettings } from '../settings.js';
 import { loadContext, requalify, protectedRecipientMatch } from './qualify.js';
 import { compose } from './compose.js';
-import { getCampaign, parseFamily, eligibleForCampaign, otherProtectedContext, checkOutlook, composeInputs } from './campaigns.js';
+import { getCampaign, parseFamily, eligibleForCampaign, otherProtectedContext, checkOutlook, composeInputs, isCompetition, competitionEmployers } from './campaigns.js';
 import { brochureFor } from '../brochure.js';
 import { instrument, newToken } from '../tracking.js';
 import * as outlook from '../integrations/outlook.js';
@@ -47,6 +47,7 @@ export async function enroll(employerId, { by = 'owner' } = {}) {
   const r = await requalify(employerId, ctx);
   if (!r) throw new Error('Employer not found');
   // A client already in outreach may add newly ticked contacts; anything else must be Ready.
+  if (ctx.competitionEmployers?.has(employerId)) throw new Error('This is a competitor client: approve its contacts in Competition Outreach.');
   const addingToOutreach = r.bucket === 'outreach' && !['protected', 'excluded', 'suppressed'].includes(r.status) && r.employer.decision !== 'suppressed';
   if (r.bucket !== 'ready' && !addingToOutreach) throw new Error(`Not ready for outreach: ${r.reasons.join('; ') || r.status}`);
   const running = new Set((await q(`SELECT contact_id, cc_contact_ids FROM sequences WHERE employer_id = $1 AND status IN ('active', 'paused')`, [employerId]))
@@ -154,8 +155,10 @@ async function claimNext(settings) {
         AND (SELECT count(*) FROM messages m WHERE m.employer_id = s.employer_id AND m.sent_at >= $1) < $2
         -- Client-campaign emails: only the step the owner approved, only while the campaign is on (no separate daily limit)
         AND (s.campaign_id IS NULL OR (s.approved_step >= s.step AND EXISTS (SELECT 1 FROM campaigns c WHERE c.id = s.campaign_id AND c.active)))
-      -- 1) emails the owner pushed with "Send first"  2) approved client-campaign emails (CommonSpirit MSA)  3) everything else
-      ORDER BY (s.campaign_id IS NULL AND s.priority > 0) DESC, (s.campaign_id IS NOT NULL) DESC, s.step DESC, s.next_at ASC
+      -- 1) emails the owner pushed with "Send first"  2) approved campaign emails set to go first (CommonSpirit MSA, Competition)  3) everything else
+      ORDER BY (s.campaign_id IS NULL AND s.priority > 0) DESC,
+        (s.campaign_id IS NOT NULL AND coalesce((SELECT (c.settings->>'goFirst')::boolean FROM campaigns c WHERE c.id = s.campaign_id), true)) DESC,
+        s.step DESC, s.next_at ASC
       LIMIT 1 FOR UPDATE SKIP LOCKED)
     RETURNING *`, [startOfBusinessDay(), settings.perEmployerPerDay]);
 }
@@ -313,7 +316,9 @@ async function campaignSend(seq, s) {
   if (!contact?.email || isRelay(contact.email)) return stop('No direct email address');
   const email = contact.email.toLowerCase();
   if (contact.bad || ctx.suppressedEmails.has(email) || ctx.suppressedDomains.has(email.split('@')[1])) return stop('Contact opted out, bounced, or was marked wrong');
-  if (!eligibleForCampaign(contact, emp, openings, fam)) return stop(`${email} isn't a ${camp.client} address (a posting for a ${camp.client} hospital, from another company)`);
+  if (isCompetition(camp)) {
+    if (!(await competitionEmployers()).has(emp.id)) return stop(`${emp.name} is no longer a confirmed competitor client`);
+  } else if (!eligibleForCampaign(contact, emp, openings, fam)) return stop(`${email} isn't a ${camp.client} address (a posting for a ${camp.client} hospital, from another company)`);
   const other = protectedRecipientMatch({ employer: emp, contacts: [contact], openings }, await otherProtectedContext(fam));
   if (other) { await logEvent(emp.id, `${camp.name} email to ${email} BLOCKED: also matches protected client "${other}"`); return stop(`Blocked: also matches protected client "${other}"`); }
   if (!cfg.dryRun) {

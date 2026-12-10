@@ -82,7 +82,7 @@ export const routes = {
       (SELECT count(*) FROM replies WHERE NOT handled) AS unhandled, 0 AS campaign, (SELECT count(*) FROM suppressions WHERE kind = 'email' AND reason = 'Opted out') AS optouts, (SELECT count(*) FROM tasks WHERE NOT done) AS tasks`);
     return {
       now: new Date(), timezone: cfg.timezone, counts, fresh: await Promise.all(fresh.map(async (e) => employerRow(e, ctxAll))),
-      lastRun, lastScan, send: { ...st, settings: undefined, due }, totals: { ...Object.fromEntries(Object.entries(totals).map(([k, v]) => [k, Number(v)])), campaign: await campaigns.pendingCount().catch(() => 0), competition: Number((await one(`SELECT count(DISTINCT c.id) AS n FROM competitor_clients c JOIN competitor_jobs j ON j.client_id = c.id AND j.active WHERE c.status = 'pending'`).catch(() => ({ n: 0 }))).n) },
+      lastRun, lastScan, send: { ...st, settings: undefined, due }, totals: { ...Object.fromEntries(Object.entries(totals).map(([k, v]) => [k, Number(v)])), campaign: await campaigns.pendingCount().catch(() => 0), compout: await campaigns.competitionPending().catch(() => 0), competition: Number((await one(`SELECT count(DISTINCT c.id) AS n FROM competitor_clients c JOIN competitor_jobs j ON j.client_id = c.id AND j.active WHERE c.status = 'pending'`).catch(() => ({ n: 0 }))).n) },
       credits: await lusha.creditsUsed(), budget: s.lusha.monthlyCreditBudget,
       mode: { supervised: s.supervised, paused: s.paused, dryRun: cfg.dryRun, threshold: s.threshold, autoEnroll: s.autoEnroll },
     };
@@ -169,13 +169,15 @@ export const routes = {
     const name = String(body.name ?? camp.name).trim().slice(0, 80) || camp.name;
     const client = String(body.client ?? camp.client).trim().slice(0, 80) || camp.client;
     const family = String(body.family ?? camp.family).slice(0, 20000);
-    if (!campaigns.parseFamily(family).names.length && !campaigns.parseFamily(family).domains.length) throw httpError(400, 'Add at least one entity name or domain.');
+    if (!campaigns.isCompetition(camp) && !campaigns.parseFamily(family).names.length && !campaigns.parseFamily(family).domains.length) throw httpError(400, 'Add at least one entity name or domain.');
     const templates = { ...camp.templates };
-    if (body.resetTemplate && campaigns.COMMONSPIRIT_TEMPLATES[body.resetTemplate]) templates[body.resetTemplate] = campaigns.COMMONSPIRIT_TEMPLATES[body.resetTemplate];
+    const defaults = await campaigns.defaultTemplates(camp);
+    if (body.resetTemplate && defaults[body.resetTemplate]) templates[body.resetTemplate] = defaults[body.resetTemplate];
     for (const [k, v] of Object.entries(body.templates || {})) if (templates[k]) templates[k] = { ...templates[k], subject: String(v.subject ?? templates[k].subject).slice(0, 300), body: String(v.body ?? templates[k].body).slice(0, 20000) };
     const settings = { ...camp.settings, ...(body.settings || {}) };
     settings.approveFollowUps = settings.approveFollowUps !== false;
     settings.defaultSteps = Math.max(1, Math.min(3, Number(settings.defaultSteps) || 3));
+    settings.goFirst = settings.goFirst !== false;
     const active = body.active === undefined ? camp.active : Boolean(body.active);
     await q('UPDATE campaigns SET name = $2, client = $3, family = $4, templates = $5::jsonb, settings = $6::jsonb, active = $7 WHERE id = $1',
       [camp.id, name, client, family, JSON.stringify(templates), JSON.stringify(settings), active]);
@@ -298,18 +300,22 @@ export const routes = {
       for (const sq of running) {
         const list = [sq.contact_id, ...(sq.cc_contact_ids || [])].map((id) => contacts.find((c) => c.id === id)).filter(Boolean);
         const who = list.length > 1 ? { ...list[0], email: null, first_name: group(list) } : list[0];
-        previews.push({ to: list.map((c) => c.email).join(', '), names: list.map(name).join(', '), status: sq.status, nextAt: sq.next_at, stopReason: sq.stop_reason, ...compose(e, who, openings, sq.step, s, bro[sq.step]) });
+        const camp = sq.campaign_id ? await campaigns.getCampaign(sq.campaign_id) : null;
+        const inputs = camp ? await campaigns.composeInputs(camp, list[0]?.email || '') : null;
+        const m = inputs ? compose({ ...e, drafts: inputs.drafts }, who, openings, sq.step, { ...s, templates: inputs.templates }, bro[sq.step], inputs.extra) : compose(e, who, openings, sq.step, s, bro[sq.step]);
+        previews.push({ to: list.map((c) => c.email).join(', '), names: list.map(name).join(', '), status: sq.status, nextAt: sq.next_at, stopReason: sq.stop_reason, sequence: camp ? camp.name : 'PracticeMatch outreach', ...m });
       }
     }
-    // Ticked contacts with no sequence yet: what their first email will say.
-    const fresh = selected.filter((c) => !inSeq.has(c.id) && c.email);
+    // Ticked contacts with no sequence yet: what their first email will say (competitor clients: approved in Competition Outreach).
+    const isComp = ctx.competitionEmployers?.has(e.id);
+    const fresh = isComp ? [] : selected.filter((c) => !inSeq.has(c.id) && c.email);
     const queued = running.length ? 'queued' : null;
     if (mode === 'together' && fresh.length > 1) previews.push({ to: fresh.map((c) => c.email).join(', '), names: fresh.map(name).join(', '), queued, ...compose(e, { ...fresh[0], email: null, first_name: group(fresh) }, openings, 0, s, bro[0]) });
     else if (!(mode === 'single' && running.length)) for (const c of (mode === 'single' ? fresh.slice(0, 1) : fresh)) previews.push({ to: c.email, names: name(c), queued, ...compose(e, c, openings, 0, s, bro[0]) });
     const preview = previews[0] || null;
     return {
       employer: { ...e, notes: e.notes },
-      openings, messages, replies, events, preview, previews, mode,
+      openings, messages, replies, events, preview, previews, mode, competition: Boolean(isComp),
       seqs: seqs.map((x) => ({ ...x, contactNames: [x.contact_id, ...(x.cc_contact_ids || [])].map((id) => contacts.find((c) => c.id === id)).filter(Boolean).map(name).join(', ') })),
       contacts: contacts.map((c) => {
         const usable = isUsable(c, ctx);
@@ -331,12 +337,19 @@ export const routes = {
     if (!c) throw httpError(404, 'Contact not found');
     const s = await getSettings();
     const openings = await q('SELECT * FROM openings WHERE employer_id = $1', [e.id]);
-    const sq = await one(`SELECT step, status, next_at FROM sequences WHERE employer_id = $1 AND $2 = ANY(contact_id || coalesce(cc_contact_ids, '{}'::int[]))
-                          ORDER BY started_at DESC LIMIT 1`, [e.id, c.id]);
+    const sq = await one(`SELECT step, status, next_at, campaign_id FROM sequences WHERE employer_id = $1 AND $2 = ANY(contact_id || coalesce(cc_contact_ids, '{}'::int[]))
+                          ORDER BY (status IN ('active', 'paused')) DESC, started_at DESC LIMIT 1`, [e.id, c.id]);
     const step = sq && ['active', 'paused'].includes(sq.status) ? sq.step : 0;
     const done = sq && !['active', 'paused'].includes(sq.status);
-    return { contactId: c.id, step, status: sq?.status || null, nextAt: sq?.next_at || null, finished: !!done,
-      ...compose(e, c, openings, step, s, await brochureFor(step, s, { lineOnly: true })) };
+    const bro = await brochureFor(step, s, { lineOnly: true });
+    // Competitor client: anyone not running a PracticeMatch sequence gets the Competition Outreach emails
+    const ctx = await loadContext();
+    const prospectSeq = sq && !sq.campaign_id && ['active', 'paused'].includes(sq.status);
+    const camp = sq?.campaign_id ? await campaigns.getCampaign(sq.campaign_id) : (ctx.competitionEmployers.has(e.id) && !prospectSeq ? await campaigns.getCampaign('competition') : null);
+    let m;
+    if (camp) { const inputs = await campaigns.composeInputs(camp, c.email); m = compose({ ...e, drafts: inputs.drafts }, c, openings, step, { ...s, templates: inputs.templates }, bro, inputs.extra); }
+    else m = compose(e, c, openings, step, s, bro);
+    return { contactId: c.id, step, status: sq?.status || null, nextAt: sq?.next_at || null, finished: !!done, sequence: camp ? camp.name : 'PracticeMatch outreach', ...m };
   },
 
   'GET /api/employers/:id/draft': async ({ params, query }) => {

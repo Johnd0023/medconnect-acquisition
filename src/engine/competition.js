@@ -384,6 +384,19 @@ export async function board() {
       j.confidence, j.evidence, j.researched_at, j.first_seen, j.active FROM competitor_jobs j WHERE j.active ORDER BY j.posted_at DESC NULLS LAST, j.id DESC`);
   const clients = await q(`SELECT cc.*, e.bucket, e.status AS employer_status, (SELECT count(*) FROM contacts ct WHERE ct.employer_id = cc.employer_id) AS contact_count
     FROM competitor_clients cc LEFT JOIN employers e ON e.id = cc.employer_id`);
+  // Is this client already in your PracticeMatch data? Its PracticeMatch contacts are usually more accurate than Lusha's.
+  const allEmps = await q('SELECT id, name, norm_name, domain, state FROM employers');
+  const pmStats = new Map((await q(`SELECT e.id,
+      count(DISTINCT ct.id) FILTER (WHERE 'PM' = ANY(ct.sources) AND ct.email NOT ILIKE '%@practicematch.com') AS pm_contacts,
+      count(DISTINCT o.id) FILTER (WHERE o.source = 'PM' AND o.active) AS pm_openings
+    FROM employers e LEFT JOIN contacts ct ON ct.employer_id = e.id LEFT JOIN openings o ON o.employer_id = e.id
+    WHERE EXISTS (SELECT 1 FROM openings x WHERE x.employer_id = e.id AND x.source = 'PM') GROUP BY e.id`)).map((r) => [r.id, r]));
+  const pmBy = new Map();
+  for (const c of clients) {
+    const e = c.employer_id ? allEmps.find((x) => x.id === c.employer_id) : await existingEmployer(c, allEmps);
+    const st = e && pmStats.get(e.id);
+    if (st && (Number(st.pm_contacts) || Number(st.pm_openings))) pmBy.set(c.id, { employerId: e.id, name: e.name, contacts: Number(st.pm_contacts), openings: Number(st.pm_openings) });
+  }
   const ctx = await loadContext();
   const rank = { High: 0, Medium: 1, Low: 2, None: 3 };
   const byClient = new Map();
@@ -395,7 +408,7 @@ export async function board() {
     const prot = protectionMatch({ norm_name: c.norm_name, domain: c.domain }, ctx);
     return {
       id: c.id, name: c.name, domain: c.domain, status: c.status, employerId: c.employer_id, evidence: c.evidence, protectedAs: prot || null,
-      bucket: c.bucket, contactCount: Number(c.contact_count || 0), previews: c.previews, previewsAt: c.previews_at,
+      bucket: c.bucket, contactCount: Number(c.contact_count || 0), previews: c.previews, previewsAt: c.previews_at, practiceMatch: pmBy.get(c.id) || null,
       confidence: ['High', 'Medium', 'Low', 'None'][best], jobCount: js.length,
       competitors: [...new Set(js.map((j) => comps.get(j.competitor_id)))],
       newest: js.reduce((m, j) => (j.posted_at && (!m || j.posted_at > m) ? j.posted_at : m), null),
@@ -419,13 +432,35 @@ export async function board() {
   };
 }
 
+/* ---------------- same client in your PracticeMatch data? ---------------- */
+
+const SUFFIX = /\s(medical center|medical centre|health system|healthcare system|health care system|health care|healthcare|health|hospitals?|medical group|physicians? group|clinics?|system)$/;
+/** "Colquitt Regional Medical Center" and "Colquitt Regional Health System" → "colquitt regional". */
+export const coreName = (n) => { let x = normName(n).replace(/\s+/g, ' ').trim(); for (let i = 0; i < 2 && SUFFIX.test(x); i++) x = x.replace(SUFFIX, '').trim(); return x; };
+
+/** The employer record you already have for this client (by website, or by name without "Medical Center" etc. in the same state). */
+async function existingEmployer(cl, emps = null) {
+  emps = emps || await q('SELECT id, name, norm_name, domain, state FROM employers');
+  const states = new Set((await q('SELECT DISTINCT state FROM competitor_jobs WHERE client_id = $1 AND state IS NOT NULL', [cl.id])).map((r) => r.state));
+  const core = coreName(cl.name);
+  const byDomain = cl.domain && emps.find((e) => e.domain && normDomain(e.domain) === normDomain(cl.domain));
+  if (byDomain) return byDomain;
+  const fuzzy = core.split(' ').length >= 2 && core.length >= 8; // one leftover word ("memorial", "mayo") is too common to match on
+  const named = emps.filter((e) => e.norm_name === cl.norm_name || (fuzzy && coreName(e.name) === core));
+  return named.find((e) => !states.size || !e.state || states.has(e.state)) || null;
+}
+
 /* ---------------- client decisions and Lusha ---------------- */
 
 async function ensureEmployer(cl) {
   if (cl.employer_id) return cl.employer_id;
   const js = await q(`SELECT * FROM competitor_jobs WHERE client_id = $1 AND active`, [cl.id]);
   const first = js.find((j) => j.state) || {};
-  const { employer } = await upsertEmployer({ name: cl.name, domain: cl.domain, city: first.city, state: first.state, source: 'Competition' });
+  // Same client already in your PracticeMatch data: use that record, so its PracticeMatch contacts come along
+  const known = await existingEmployer(cl);
+  const employer = known ? await one('SELECT * FROM employers WHERE id = $1', [known.id])
+    : (await upsertEmployer({ name: cl.name, domain: cl.domain, city: first.city, state: first.state, source: 'Competition' })).employer;
+  employer.sources = employer.sources || [];
   if (!employer.sources.includes('Competition')) await q(`UPDATE employers SET sources = array_append(sources, 'Competition') WHERE id = $1`, [employer.id]);
   for (const j of js) {
     await q(`INSERT INTO openings (employer_id, source, external_id, role, specialty, city, state, url, posted_at, title, raw)
@@ -460,7 +495,10 @@ export async function decide(clientId, action, patch = {}) {
     const fresh = await one('SELECT * FROM competitor_clients WHERE id = $1', [cl.id]);
     await ensureEmployer(fresh);
     await q(`UPDATE competitor_clients SET status = 'confirmed', decided_at = now() WHERE id = $1`, [cl.id]);
-    return { ok: true, message: `${fresh.name} added to your pipeline (Prospect Queue). Find contacts to pick who to reveal.` };
+    const { syncCompetition } = await import('./campaigns.js');
+    await syncCompetition();
+    const pm = await one(`SELECT count(*)::int AS n FROM contacts WHERE employer_id = $1 AND 'PM' = ANY(sources) AND email NOT ILIKE '%@practicematch.com'`, [fresh.employer_id || (await one('SELECT employer_id FROM competitor_clients WHERE id = $1', [cl.id])).employer_id]);
+    return { ok: true, message: `${fresh.name} added to Competition Outreach.${pm.n ? ` ${pm.n} PracticeMatch contact${pm.n === 1 ? ' is' : 's are'} already on file there, ready to approve.` : ' Find contacts to pick who to reveal.'}` };
   }
   return { ok: true };
 }
@@ -510,8 +548,9 @@ export async function reveal(clientId, ids) {
   }
   const previews = (cl.previews || []).map((p) => (want.includes(p.lushaId) ? { ...p, revealed: true } : p));
   await q('UPDATE competitor_clients SET previews = $2::jsonb WHERE id = $1', [cl.id, JSON.stringify(previews)]);
-  await requalify(empId);
-  return { ok: true, message: `${added} contact${added === 1 ? '' : 's'} added to ${cl.name}${noEmail ? `; ${noEmail} had no email or phone in Lusha` : ''}. They're in Client Contacts and the Prospect Queue.` };
+  const { syncCompetition } = await import('./campaigns.js');
+  await syncCompetition();
+  return { ok: true, message: `${added} contact${added === 1 ? '' : 's'} added to ${cl.name}${noEmail ? `; ${noEmail} had no email or phone in Lusha` : ''}. They're in Competition Outreach, waiting for your approval.` };
 }
 
 /** Set a posting's client by hand (when the research missed it). */

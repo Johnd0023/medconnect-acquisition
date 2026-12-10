@@ -10,8 +10,11 @@ export async function loadContext() {
   const settings = await getSettings();
   const prot = await q('SELECT name, norm_name, domain FROM protected_accounts');
   const supp = await q('SELECT kind, value FROM suppressions');
+  // Clients a competing agency recruits for: they run in Competition Outreach, not the Prospect Queue
+  const comp = await q(`SELECT DISTINCT employer_id FROM competitor_clients WHERE status = 'confirmed' AND employer_id IS NOT NULL`).catch(() => []);
   return {
     settings,
+    competitionEmployers: new Set(comp.map((r) => r.employer_id)),
     protectedByName: new Map(prot.map((p) => [p.norm_name, p.name])),
     protectedByDomain: new Map(prot.filter((p) => p.domain).map((p) => [normDomain(p.domain), p.name])),
     // "commonspirit" from commonspirit.org also covers commonspirit.careers and "CommonSpirit Health".
@@ -279,6 +282,7 @@ export function evaluate(emp, openings, contacts, seqs, ctx) {
   if (open) bucket = 'outreach';
   else if (anySeq && emp.decision !== 'recontact') bucket = 'outreach';
   else if (['protected', 'excluded', 'suppressed'].includes(status)) bucket = 'suppressed';
+  else if (ctx.competitionEmployers?.has(emp.id)) { bucket = 'competition'; reasons = ['Client of a competing agency: in Competition Outreach', ...reasons]; }
   else if (status === 'needs_contact') bucket = 'contact';
   else if (emp.decision === 'held') { bucket = 'review'; reasons = ['Held by owner', ...reasons]; }
   else if (status === 'review') bucket = (emp.decision === 'approved' || emp.decision === 'recontact') && chosen ? 'ready' : 'review';
