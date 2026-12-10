@@ -696,8 +696,15 @@ function stepOpts(sel) {
 function seqStepsSelect(r) {
   return `<div style="margin-top:6px"><select data-csteps="${r.seq.id}" aria-label="Emails for ${esc(r.name || r.email)}" style="width:auto;padding:4px 8px;font-size:12.5px">${stepOpts(r.seq.maxSteps || 3)}</select></div>`;
 }
+const SRC_NAMES = { PM: "PracticeMatch", Lusha: "Lusha", Referral: "Referral", Manual: "Added by hand", Competition: "Competition" };
+function leadSource(r) {
+  const s = [...new Set(r.sources || [])];
+  if (!s.length) return "";
+  const chip = (x) => `<span class="src ${x === "PM" ? "pm" : x === "Lusha" ? "lu" : ""}"${x === "PM" || x === "Lusha" ? "" : ' style="background:var(--sunk);color:var(--muted)"'}>${esc(SRC_NAMES[x] || x)}</span>`;
+  return `<div class="sub" style="margin-top:4px;display:flex;gap:4px;align-items:center;flex-wrap:wrap">Lead from ${s.map(chip).join(" ")}</div>`;
+}
 function campWho(r) {
-  return `<b>${esc(r.name || r.email)}</b>${r.title ? `<div class="sm">${esc(r.title)}</div>` : ""}<div class="mono sm">${esc(r.email)}</div>`;
+  return `<b>${esc(r.name || r.email)}</b>${r.title ? `<div class="sm">${esc(r.title)}</div>` : ""}<div class="mono sm">${esc(r.email)}</div>${leadSource(r)}`;
 }
 function campWhere(r) {
   const ops = r.openings.slice(0, 3).map((o) => `<div class="sm">${esc([o.specialty, o.role].filter(Boolean).join(" "))} · ${esc([o.city, o.state].filter(Boolean).join(", "))} · ${fmtShort(o.postedAt)}${o.code ? ` · <span class="mono">${esc(o.code)}</span>` : ""}</div>`).join("");
