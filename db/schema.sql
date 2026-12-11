@@ -342,6 +342,8 @@ CREATE TABLE IF NOT EXISTS competitor_clients (
 CREATE UNIQUE INDEX IF NOT EXISTS competitor_clients_norm_uq ON competitor_clients (norm_name);
 -- Other records for the same client (e.g. its PracticeMatch employer record), found by website, email domain or name
 ALTER TABLE competitor_clients ADD COLUMN IF NOT EXISTS linked_employer_ids int[] NOT NULL DEFAULT '{}';
+-- When we last searched the web for the client's website (so a client with no site isn't searched every run)
+ALTER TABLE competitor_clients ADD COLUMN IF NOT EXISTS website_checked_at timestamptz;
 
 CREATE TABLE IF NOT EXISTS competitor_jobs (
   id             serial PRIMARY KEY,

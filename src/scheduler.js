@@ -9,7 +9,7 @@ import { runDiscovery, runPracticeMatchScan } from './engine/discovery.js';
 import { pollReplies } from './engine/replies.js';
 import { sendTick, autoEnrollReady } from './engine/outreach.js';
 import { runHealthCheck } from './health.js';
-import { compSettings, scanAll } from './engine/competition.js';
+import { compSettings, scanAll, fillWebsites } from './engine/competition.js';
 
 const running = new Set();
 
@@ -81,4 +81,6 @@ export function startScheduler() {
   const loop = () => tick().catch((e) => console.error('[scheduler]', e.message));
   setTimeout(loop, 5000);
   setInterval(loop, 20000);
+  // Fill in missing client websites shortly after each start (a client is searched at most once a week).
+  setTimeout(() => fillWebsites(60).catch((e) => console.error('[competition] websites', e.message)), 60000);
 }

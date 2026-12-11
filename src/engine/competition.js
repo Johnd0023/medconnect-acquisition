@@ -330,7 +330,9 @@ export async function scanAll(trigger = 'schedule') {
   for (const c of await q('SELECT id, name FROM competitors WHERE active ORDER BY id')) {
     try { out.push({ name: c.name, ...(await scanCompetitor(c.id)) }); } catch (e) { out.push({ name: c.name, error: e.message }); }
   }
-  return { trigger, competitors: out };
+  let websites = null;
+  try { websites = await fillWebsites(40); } catch (e) { websites = { error: e.message }; }
+  return { trigger, competitors: out, websites };
 }
 
 /* ---------------- competitors ---------------- */
@@ -510,14 +512,55 @@ export async function decide(clientId, action, patch = {}) {
   return { ok: true };
 }
 
+/* ---------------- client websites ---------------- */
+
+// Never accept a job board, directory, social network or staffing agency as the client's own website.
+const NOT_EMPLOYER_SITE = /(^|\.)(linkedin|indeed|glassdoor|ziprecruiter|facebook|instagram|twitter|x|youtube|doximity|healthecareers|practicematch|practicelink|monster|simplyhired|jooble|talent|careerbuilder|yelp|healthgrades|vitals|webmd|wikipedia|google|bing|mapquest|npiregistry|npino|usnews|bbb|zoominfo|crunchbase|rocketreach|lusha|hospitalcareers|physemp|nejmcareercenter|jamacareercenter|locumstory|healthplusstaffing)\.[a-z.]+$/i;
+
+/** Search the web for a client's own website. Returns a bare domain such as "covenanthealth.com", or null. */
+async function websiteFromWeb(cl) {
+  const places = await q(`SELECT DISTINCT city, state FROM competitor_jobs WHERE client_id = $1 AND (city IS NOT NULL OR state IS NOT NULL) LIMIT 6`, [cl.id]);
+  const out = await askJson(
+    `Find the official website of this US healthcare employer (hospital, clinic, medical group, health system or practice). Search the web and check the result is really this employer in these locations. Give the employer's own website domain, for example "covenanthealth.com". Never give a job board, directory, review site, social network or staffing agency. If the location only exists as part of a larger health system with no site of its own, give the system's domain. Answer only with JSON: {"domain": string or null, "confidence": "High" | "Medium" | "Low"}.`,
+    JSON.stringify({ name: cl.name, locations: places.map((p) => [p.city, p.state].filter(Boolean).join(', ')), notes: String(cl.evidence || '').slice(0, 600) }),
+    { model: cfg.researchModel, webSearch: 3, maxTokens: 800 },
+  );
+  const d = normDomain(String(out?.domain || ''));
+  if (!d || !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(d) || NOT_EMPLOYER_SITE.test(d) || out?.confidence === 'Low') return null;
+  return d;
+}
+
+/** Find and save a client's website: a web search first, then Lusha's company lookup. Returns the updated client. */
+export async function findWebsite(clientOrId) {
+  let cl = typeof clientOrId === 'object' ? clientOrId : await one('SELECT * FROM competitor_clients WHERE id = $1', [clientOrId]);
+  if (!cl || cl.domain) return cl;
+  let domain = null;
+  if (cfg.anthropicApiKey) {
+    try { domain = await websiteFromWeb(cl); } catch (e) { console.error('[competition] website search', cl.name, e.message); }
+  }
+  if (!domain) {
+    try { domain = normDomain((await lusha.companyDomains([{ ref: cl.id, name: cl.name }])).get(String(cl.id))?.domain || ''); } catch (e) { console.error('[competition] lusha domain', e.message); }
+  }
+  cl = await one(`UPDATE competitor_clients SET domain = coalesce(domain, $2), website_checked_at = now() WHERE id = $1 RETURNING *`, [cl.id, domain]);
+  return cl;
+}
+
+/** Look up websites for clients that don't have one yet. Each client is searched at most once a week. */
+export async function fillWebsites(limit = 25) {
+  const rows = await q(`SELECT * FROM competitor_clients WHERE domain IS NULL AND status <> 'rejected'
+                        AND (website_checked_at IS NULL OR website_checked_at < now() - interval '7 days') ORDER BY id LIMIT $1`, [limit]);
+  let found = 0;
+  for (const cl of rows) { if ((await findWebsite(cl))?.domain) found++; }
+  return { checked: rows.length, found };
+}
+
 /** Free: Lusha's decision-makers at the client's website (names and titles, no emails). */
 export async function findContacts(clientId) {
   let cl = await one('SELECT * FROM competitor_clients WHERE id = $1', [clientId]);
   if (!cl) throw new Error('Client not found');
   if (!cl.domain) {
-    const hit = (await lusha.companyDomains([{ ref: cl.id, name: cl.name }])).get(String(cl.id));
-    if (!hit?.domain) throw new Error(`Lusha doesn't know ${cl.name}'s website. Add it with Edit, then try again.`);
-    cl = await one('UPDATE competitor_clients SET domain = $2 WHERE id = $1 RETURNING *', [cl.id, hit.domain]);
+    cl = await findWebsite(cl);
+    if (!cl.domain) throw new Error(`Couldn't find ${cl.name}'s website online. Add it with Edit, then try again.`);
   }
   // Two free Lusha lookups: the people Lusha ranks as decision-makers there, plus everyone there with a title on your
   // contact tiers (Settings → Contacts), which is how recruiters and talent acquisition people show up.

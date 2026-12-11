@@ -123,6 +123,14 @@ export const routes = {
     return { ok: true, message: 'Scan started. New jobs and clients appear here in a few minutes.' };
   },
   'POST /api/competition/clients/:id': async ({ params, body }) => competition.decide(Number(params.id), body.action || null, { name: body.name, domain: body.domain }),
+  'POST /api/competition/clients/:id/website': async ({ params }) => {
+    const cl = await competition.findWebsite(Number(params.id));
+    return cl?.domain ? { ok: true, domain: cl.domain, message: `Found ${cl.domain}` } : { ok: false, message: "Couldn't find a website online. Add it with Edit." };
+  },
+  'POST /api/competition/websites': async () => {
+    competition.fillWebsites(60).catch((e) => console.error('[competition] websites', e.message));
+    return { ok: true, message: 'Looking up missing websites. They fill in over the next few minutes.' };
+  },
   'POST /api/competition/clients/:id/contacts': async ({ params }) => competition.findContacts(Number(params.id)),
   'POST /api/competition/clients/:id/reveal': async ({ params, body }) => competition.reveal(Number(params.id), body.ids),
   'POST /api/competition/jobs/:id/client': async ({ params, body }) => {
