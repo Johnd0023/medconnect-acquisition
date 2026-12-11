@@ -89,7 +89,17 @@ export const routes = {
   },
 
   /* ---------- competition ---------- */
-  'GET /api/competition': async () => competition.board(),
+  'GET /api/competition': async () => {
+    const b = await competition.board();
+    // Where each revealed person is in Competition Outreach, so the board can point to them.
+    try {
+      const camp = await campaigns.getCampaign('competition');
+      const cb = camp ? await campaigns.campaignBoard(camp.id) : null;
+      const stageBy = new Map((cb?.rows || []).map((r) => [String(r.email || '').toLowerCase(), r.stage]));
+      for (const c of b.clients) for (const p of c.people || []) p.stage = p.email ? stageBy.get(p.email.toLowerCase()) || null : null;
+    } catch { /* board still shows the people */ }
+    return b;
+  },
   'POST /api/competition/competitors': async ({ body }) => {
     const c = await competition.addCompetitor(String(body.url || ''), body.name ? String(body.name).slice(0, 80) : '');
     competition.scanCompetitor(c.id).catch((e) => console.error('[competition] first scan', e.message));

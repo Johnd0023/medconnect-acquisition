@@ -1005,8 +1005,26 @@ function compScanLine(c) {
   const s = c.lastScan || {};
   return `<span class="sub">${fmtTime(c.lastScanAt)} · ${s.found ?? 0} on the board${s.new ? `, ${s.new} new` : ""}${s.closed ? `, ${s.closed} closed` : ""}${s.researched ? `, ${s.researched} researched` : ""}${s.waiting ? `, ${s.waiting} waiting for tomorrow` : ""}</span>${s.note ? `<div class="sub" style="color:var(--warn)">${esc(s.note)}</div>` : ""}`;
 }
+// Collapsed client cards, remembered in this browser.
+function compClosed() {
+  if (!ui.compClosed) { let ids = []; try { ids = JSON.parse(localStorage.getItem("compClosed") || "[]"); } catch {} ui.compClosed = new Set(ids.map(String)); }
+  return ui.compClosed;
+}
+function saveCompClosed() { try { localStorage.setItem("compClosed", JSON.stringify([...ui.compClosed])); } catch {} }
+const STAGE_LABEL = { review: "To review", followup: "Follow-up to approve", queued: "Approved, sending", sequence: "In sequence", done: "Replied or finished", skipped: "Skipped", nocontact: "No direct contact", pm: "Emailed by PracticeMatch" };
+function compPeopleRow(c) {
+  const ppl = c.people || [];
+  if (c.status !== "confirmed" || !ppl.length) return "";
+  return `<tr><td colspan="4" style="background:var(--sunk)"><div style="margin-bottom:8px"><b>People added for ${esc(c.name)} · ${ppl.length}</b> <span class="sub">Approve and email them in Competition Outreach.</span></div>
+    <div class="tablewrap"><table class="ctable"><colgroup><col style="width:26%"><col style="width:22%"><col><col style="width:200px"></colgroup><tbody>${ppl.map((p) => `<tr>
+      <td><b>${esc(p.name || p.email || "—")}</b> ${srcChips(p.sources)}</td><td class="sm">${esc(p.title || "")}</td>
+      <td class="sm mono">${p.email ? esc(p.email) : `<span class="sub" style="font-family:inherit">No email from Lusha${p.phone ? " · phone only: " + esc(p.phone) : ""}. Can't be emailed.</span>`}</td>
+      <td>${p.email ? `${p.stage ? `<span class="pill p-info">${esc(STAGE_LABEL[p.stage] || p.stage)}</span> ` : ""}<button class="btn sm" data-ccgo="${esc(p.email)}" data-stage="${esc(p.stage || "review")}">Go to email</button>` : ""}</td></tr>`).join("")}</tbody></table></div></td></tr>`;
+}
 function compClientRow(c, D) {
   const P = (D.open ||= new Set());
+  const closed = compClosed().has(String(c.id));
+  const toggle = `<button class="btn sm" data-cctoggle="${c.id}" aria-expanded="${!closed}">${closed ? "▸ Expand" : "▾ Collapse"}</button>`;
   const sel = (D.sel[c.id] ||= new Set());
   const allPv = c.previews || [];
   const showAll = (D.allPeople ||= new Set()).has(c.id);
@@ -1030,10 +1048,16 @@ function compClientRow(c, D) {
     <div class="tablewrap"><table class="ctable"><colgroup><col style="width:38px"><col style="width:30%"><col><col style="width:22%"></colgroup><tbody>${previews.map((p) => `<tr><td>${p.revealed ? "" : `<input type="checkbox" data-ccsel="${c.id}" data-lid="${esc(p.lushaId)}" ${sel.has(p.lushaId) ? "checked" : ""} aria-label="Reveal ${esc(p.name)}">`}</td><td><b>${esc(p.name || "—")}</b>${p.recommended ? ' <span class="pill p-good">Good fit</span>' : ""}</td><td class="sm">${esc(p.title || "")}</td><td class="sm">${p.revealed ? '<span class="pill p-info">Revealed</span>' : esc([p.city, p.state].filter(Boolean).join(", "))}${!p.revealed && p.hasEmail === false ? '<div class="sub">No email on file</div>' : ""}</td></tr>`).join("")}</tbody></table></div>
     ${hiddenPv > 0 ? `<div style="margin-top:6px"><button class="btn sm" data-cc="allPeople" data-id="${c.id}">Show ${hiddenPv} more people (not on your contact tiers)</button></div>` : showAll && fitsPv.length && allPv.length > fitsPv.length ? `<div style="margin-top:6px"><button class="btn sm" data-cc="allPeople" data-id="${c.id}">Show good fits only</button></div>` : ""}
     <div class="actions" style="margin-top:8px"><button class="btn primary sm" data-cc="reveal" data-id="${c.id}" ${sel.size ? "" : "disabled"}>Reveal ${sel.size || ""} selected</button><span class="sub">Revealing also adds ${esc(c.name)} to your pipeline.</span></div></td></tr>` : "";
-  return `<tr><td>${who}</td><td>${jobs}</td><td>${why}</td><td><div class="actions" style="flex-direction:column;align-items:stretch">${acts}</div></td></tr>${pv}`;
+  if (closed) {
+    const summary = `${c.jobCount} posting${c.jobCount === 1 ? "" : "s"}${c.locations.length ? ` · ${esc(c.locations.slice(0, 3).join("; "))}${c.locations.length > 3 ? "…" : ""}` : ""}${c.people?.length ? `<div class="sub">${c.people.length} ${c.people.length === 1 ? "person" : "people"} added</div>` : ""}`;
+    return `<tr><td>${who}</td><td>${summary}</td><td>${confPill(c.confidence)}</td><td><div class="actions" style="flex-direction:column;align-items:stretch">${toggle}</div></td></tr>`;
+  }
+  return `<tr><td>${who}</td><td>${jobs}</td><td>${why}</td><td><div class="actions" style="flex-direction:column;align-items:stretch">${toggle}${acts}</div></td></tr>${compPeopleRow(c)}${pv}`;
 }
 async function renderCompetition() {
-  const d = await api("/api/competition");
+  // Collapsing or expanding a card re-draws from the last data, without reloading the board.
+  const d = ui.compFast && ui.compCache ? ui.compCache : await api("/api/competition");
+  ui.compCache = d; ui.compFast = false;
   const D = (ui.comp ||= { tab: "review", sel: {}, edit: null, q: "" });
   D.lusha = d.lushaReady;
   const qq = D.q.trim().toLowerCase();
@@ -1045,7 +1069,8 @@ async function renderCompetition() {
   if (["review", "pipeline", "rejected"].includes(D.tab)) {
     const status = { review: "pending", pipeline: "confirmed", rejected: "rejected" }[D.tab];
     const rows = d.clients.filter((c) => c.status === status && match(c));
-    body = `<section class="card"><div class="ch"><h2>${tabs.find((t) => t[0] === D.tab)[1]} · ${rows.length}</h2>${search}</div>${rows.length ? `<div class="tablewrap"><table class="ctable"><colgroup><col style="width:24%"><col style="width:30%"><col><col style="width:190px"></colgroup>
+    const allClosed = rows.length && rows.every((c) => compClosed().has(String(c.id)));
+    body = `<section class="card"><div class="ch" style="flex-wrap:wrap;gap:8px"><h2>${tabs.find((t) => t[0] === D.tab)[1]} · ${rows.length}</h2><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${rows.length ? `<button class="btn sm" data-ccall="${allClosed ? "open" : "close"}" data-ids="${rows.map((c) => c.id).join(",")}">${allClosed ? "▸ Expand all" : "▾ Collapse all"}</button>` : ""}${search}</div></div>${rows.length ? `<div class="tablewrap"><table class="ctable"><colgroup><col style="width:24%"><col style="width:30%"><col><col style="width:190px"></colgroup>
       <thead><tr><th>Likely client</th><th>Competitor postings</th><th>Why we think so</th><th></th></tr></thead><tbody>${rows.map((c) => compClientRow(c, D)).join("")}</tbody></table></div>`
       : `<div class="empty">${qq ? "Nothing matches that search." : D.tab === "review" ? "Nothing waiting. New postings are read every morning." : "None yet."}</div>`}</section>`;
   } else if (D.tab === "unknown") {
@@ -1071,6 +1096,9 @@ async function renderCompetition() {
 async function competitionClick(t) {
   const D = ui.comp; if (!D) return false;
   const tab = t.closest("[data-comptab]"); if (tab) { D.tab = tab.dataset.comptab; D.edit = null; renderAll(); return true; }
+  const tg = t.closest("[data-cctoggle]"); if (tg) { const id = String(tg.dataset.cctoggle); const S = compClosed(); S.has(id) ? S.delete(id) : S.add(id); saveCompClosed(); ui.compFast = true; renderAll(); return true; }
+  const ca = t.closest("[data-ccall]"); if (ca) { const S = compClosed(); for (const id of ca.dataset.ids.split(",").map(String)) ca.dataset.ccall === "close" ? S.add(id) : S.delete(id); saveCompClosed(); ui.compFast = true; renderAll(); return true; }
+  const go = t.closest("[data-ccgo]"); if (go) { ui.campSlug = "competition"; ui.camp = { tab: go.dataset.stage || "review", sel: new Set(), fsel: new Set(), q: go.dataset.ccgo, lim: 50, preview: null }; location.hash = "#compout"; return true; }
   const op = t.closest("[data-copenc]"); if (op) { ui.drawer = Number(op.dataset.copenc); renderDrawer(); return true; }
   const box = t.closest("[data-ccsel]");
   if (box) { const s = (D.sel[box.dataset.ccsel] ||= new Set()); box.checked ? s.add(box.dataset.lid) : s.delete(box.dataset.lid); const b = document.querySelector(`[data-cc="reveal"][data-id="${box.dataset.ccsel}"]`); if (b) { b.disabled = !s.size; b.textContent = `Reveal ${s.size || ""} selected`; } return true; }

@@ -397,6 +397,9 @@ export async function board() {
     const st = e && pmStats.get(e.id);
     if (st && (Number(st.pm_contacts) || Number(st.pm_openings))) pmBy.set(c.id, { employerId: e.id, name: e.name, contacts: Number(st.pm_contacts), openings: Number(st.pm_openings) });
   }
+  // People already at each confirmed client (its own record plus linked PracticeMatch records)
+  const empIds = [...new Set(clients.flatMap((c) => (c.status === 'confirmed' && c.employer_id ? [c.employer_id, ...(c.linked_employer_ids || [])] : [])))];
+  const peopleRows = empIds.length ? await q(`SELECT employer_id, id, full_name, title, email, phone, sources FROM contacts WHERE employer_id = ANY($1) ORDER BY id DESC`, [empIds]) : [];
   const ctx = await loadContext();
   const rank = { High: 0, Medium: 1, Low: 2, None: 3 };
   const byClient = new Map();
@@ -408,6 +411,10 @@ export async function board() {
     const prot = protectionMatch({ norm_name: c.norm_name, domain: c.domain }, ctx);
     return {
       id: c.id, name: c.name, domain: c.domain, status: c.status, employerId: c.employer_id, evidence: c.evidence, protectedAs: prot || null,
+      people: c.status === 'confirmed' && c.employer_id
+        ? peopleRows.filter((p) => [c.employer_id, ...(c.linked_employer_ids || [])].includes(p.employer_id)).slice(0, 25)
+          .map((p) => ({ id: p.id, name: p.full_name, title: p.title, email: p.email, phone: p.phone, sources: p.sources || [] }))
+        : [],
       bucket: c.bucket, contactCount: Number(c.contact_count || 0), previews: c.previews, previewsAt: c.previews_at, practiceMatch: pmBy.get(c.id) || null,
       confidence: ['High', 'Medium', 'Low', 'None'][best], jobCount: js.length,
       competitors: [...new Set(js.map((j) => comps.get(j.competitor_id)))],
