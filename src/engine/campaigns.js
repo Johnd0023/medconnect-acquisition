@@ -9,6 +9,8 @@ import { normName, normDomain, emailDomain, isFreeMail, lines, isRelay, startOfB
 import { domainRoot, loadContext, protectedRecipientMatch } from './qualify.js';
 import * as outlook from '../integrations/outlook.js';
 import { getSettings } from '../settings.js';
+import { askJson } from '../integrations/ai.js';
+import { cfg } from '../config.js';
 
 export const COMMONSPIRIT_FAMILY = `CommonSpirit Health | commonspirit.org
 CommonSpirit Careers | commonspirit.careers
@@ -437,6 +439,55 @@ export async function checkOutlook(campaignId, email) {
   await q(`INSERT INTO campaign_contacts (campaign_id, email, outlook, checked_at) VALUES ($1, $2, $3::jsonb, now())
            ON CONFLICT (campaign_id, email) DO UPDATE SET outlook = EXCLUDED.outlook, checked_at = now(), updated_at = now()`, [campaignId, email, JSON.stringify(summary)]);
   return { summary, messages: theirs };
+}
+
+/**
+ * "Past emails" for one person: the recent emails from Outlook plus a short AI read of where things left off and
+ * whether to email again. Advice only: it never changes who gets emailed.
+ */
+export async function emailHistory(campaignId, email, { refresh = false } = {}) {
+  email = email.toLowerCase();
+  const conn = await outlook.connection();
+  if (!conn.connected) throw new Error('Outlook is not connected. Connect it in Settings → Integrations.');
+  const own = (conn.email || '').toLowerCase();
+  const camp = await getCampaign(campaignId);
+  const ours = new Set((await q(`SELECT internet_message_id FROM messages WHERE status = 'sent' AND internet_message_id IS NOT NULL`)).map((m) => m.internet_message_id));
+  const msgs = (await outlook.historyDetail(email, 10)).map((m) => ({
+    at: m.at, subject: m.subject, text: m.text, webLink: m.webLink,
+    direction: m.from === email ? 'from them' : m.from === own ? 'from you' : `from ${m.fromName || m.from}`,
+    byApp: ours.has(m.internetMessageId),
+  }));
+  let ai = null;
+  if (msgs.length && cfg.anthropicApiKey) {
+    const key = `${msgs.length}|${msgs[0].at}`;
+    const row = await one('SELECT outlook FROM campaign_contacts WHERE campaign_id = $1 AND email = $2', [campaignId, email]);
+    const cached = row?.outlook?.historyAi;
+    if (cached && cached.key === key && !refresh) ai = cached;
+    else {
+      try {
+        const thread = [...msgs].reverse().map((m) => `--- ${new Date(m.at).toISOString().slice(0, 10)} · ${m.direction}${m.byApp ? ' (sent by the outreach app)' : ''} · Subject: ${m.subject}\n${m.text.slice(0, 1200)}`).join('\n\n');
+        const r = await askJson(
+          `You help the owner of MedConnect Staffing, a physician and advanced-practice recruiting firm, decide whether to email a client contact again. MedConnect is an approved vendor for ${camp.client || 'this client'}. Read the email history (oldest first) and answer ONLY with JSON:
+{"summary": "2-3 short plain sentences: what was discussed and where it left off (who spoke last, any request, referral, or next step)",
+ "advice": "email" | "wait" | "dont",
+ "reason": "one short sentence"}
+"dont": they asked not to be contacted, said they don't use outside vendors or staffing firms, left the organization, or pointed you to someone else for this.
+"wait": a live conversation is going on (they wrote recently and are waiting on a personal reply from the owner, so a campaign email would be awkward), or the owner emailed them within the last 14 days.
+"email": otherwise, for example the last contact was weeks ago with no reply, or they were friendly and open to hearing about candidates.
+Today is ${new Date().toISOString().slice(0, 10)}. Never invent facts that are not in the emails.`,
+          `Contact: ${email}\n\n${thread}`,
+          { maxTokens: 600 },
+        );
+        if (r && typeof r.summary === 'string' && ['email', 'wait', 'dont'].includes(r.advice)) {
+          ai = { key, summary: r.summary, advice: r.advice, reason: String(r.reason || ''), at: new Date().toISOString() };
+          await q(`INSERT INTO campaign_contacts (campaign_id, email, outlook) VALUES ($1, $2, jsonb_build_object('historyAi', $3::jsonb))
+                   ON CONFLICT (campaign_id, email) DO UPDATE SET outlook = COALESCE(campaign_contacts.outlook, '{}'::jsonb) || jsonb_build_object('historyAi', $3::jsonb), updated_at = now()`,
+          [campaignId, email, JSON.stringify(ai)]);
+        }
+      } catch (e) { ai = { error: e.message }; }
+    }
+  }
+  return { email, messages: msgs, ai };
 }
 
 /* ---------------- owner decisions ---------------- */

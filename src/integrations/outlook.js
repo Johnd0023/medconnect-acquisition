@@ -174,3 +174,21 @@ export async function historyWith(email, top = 25) {
     conversationId: m.conversationId || null,
   })).sort((a, b) => new Date(b.at) - new Date(a.at));
 }
+
+/** The most recent emails with this address, with the new text of each message (no quoted thread), for "Past emails". */
+export async function historyDetail(email, top = 10) {
+  const search = encodeURIComponent(`"participants:${String(email).replace(/"/g, '')}"`);
+  const base = `/me/messages?$search=${search}&$top=${top}&$select=id,subject,from,toRecipients,ccRecipients,sentDateTime,receivedDateTime,internetMessageId,isDraft,bodyPreview,webLink`;
+  // uniqueBody is the new text of each message without the quoted thread; fall back to the preview if Graph refuses it.
+  const r = await graph('GET', `${base},uniqueBody`).catch(() => graph('GET', base));
+  return (r.value || []).filter((m) => !m.isDraft).map((m) => ({
+    subject: m.subject || '',
+    from: (m.from?.emailAddress?.address || '').toLowerCase(),
+    fromName: m.from?.emailAddress?.name || '',
+    to: [...(m.toRecipients || []), ...(m.ccRecipients || [])].map((x) => (x.emailAddress?.address || '').toLowerCase()),
+    at: m.receivedDateTime || m.sentDateTime,
+    internetMessageId: m.internetMessageId || null,
+    text: String(m.uniqueBody?.content || m.bodyPreview || '').replace(/\r/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 1500),
+    webLink: m.webLink || null,
+  })).sort((a, b) => new Date(b.at) - new Date(a.at));
+}

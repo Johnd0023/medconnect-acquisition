@@ -675,7 +675,11 @@ const CSTAGES = [
 function campChecks(r) {
   const out = [];
   if (!r.checkedAt) out.push('<span class="pill p-mute">Outlook not checked</span>');
-  else if (r.outlook?.total) out.push(`<span class="pill p-warn">${r.outlook.total} email${r.outlook.total === 1 ? "" : "s"} in Outlook</span><div class="sub">Last ${fmtShort(r.outlook.last.at)} ${esc(r.outlook.last.direction)}: “${esc((r.outlook.last.subject || "").slice(0, 70))}”</div>`);
+  else if (r.outlook?.total) {
+    const H = ui.camp?.hist; const open = H && H.email === r.email;
+    const adv = r.outlook.historyAi?.advice;
+    out.push(`<span class="pill p-warn">${r.outlook.total} email${r.outlook.total === 1 ? "" : "s"} in Outlook</span>${adv ? ` <span class="pill ${ADVICE[adv][1]}">${ADVICE[adv][0]}</span>` : ""}<div class="sub">Last ${fmtShort(r.outlook.last.at)} ${esc(r.outlook.last.direction)}: “${esc((r.outlook.last.subject || "").slice(0, 70))}”</div><div style="margin-top:4px"><button class="btn sm" data-chist="${esc(r.email)}">${open ? "Hide past emails" : "Past emails"}</button></div>`);
+  }
   else out.push('<span class="pill p-good">No Outlook history</span>');
   if (!r.clientEmail && !r.freeMail) out.push(`<div><span class="pill p-warn">Not a ${esc((ui.campClient || "client").split(" ")[0])} email address</span></div>`);
   else if (r.freeMail) out.push('<div><span class="pill p-warn">Personal email address</span></div>');
@@ -685,6 +689,32 @@ function campChecks(r) {
   if (r.decisionNote) out.push(`<div class="sub">Note: ${esc(r.decisionNote)}</div>`);
   if (r.edited.length) out.push(`<div class="sub">✎ Edited for this person</div>`);
   return out.join("");
+}
+const ADVICE = { email: ["OK to email", "p-good"], wait: ["Suggest: wait", "p-warn"], dont: ["Suggest: don't email", "p-bad"] };
+function campHistRow(r, cols) {
+  const H = ui.camp?.hist;
+  if (!H || H.email !== r.email) return "";
+  let inner = '<div class="sub">Reading your Outlook history with ' + esc(r.email) + '…</div>';
+  if (H.error) inner = `<span class="pill p-bad">Couldn't load</span> <span class="sub">${esc(H.error)}</span>`;
+  else if (H.data) {
+    const D = H.data; const A = D.ai;
+    const aiBox = A && !A.error ? `<div style="border:1px solid var(--line,rgba(255,255,255,.1));border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:6px">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b>Where it left off</b><span class="pill ${ADVICE[A.advice][1]}">${ADVICE[A.advice][0]}</span><button class="btn sm" data-chistre="${esc(r.email)}" style="margin-left:auto">Re-read</button></div>
+        <div>${esc(A.summary)}</div><div class="sub">${esc(A.reason)} · AI suggestion only: nothing is changed or held because of it.</div></div>`
+      : A?.error ? `<div class="sub">Summary unavailable: ${esc(A.error)}</div>` : "";
+    const list = D.messages.length ? D.messages.map((m) => `<div style="border-left:3px solid ${m.direction === "from them" ? "var(--accent)" : "var(--line,rgba(255,255,255,.15))"};padding:4px 0 4px 10px">
+        <div class="sm"><b>${fmtShort(m.at)} · ${esc(m.direction)}</b>${m.byApp ? ' <span class="pill p-mute">outreach app</span>' : ""} · ${esc(m.subject || "(no subject)")}${m.webLink ? ` · <a href="${esc(m.webLink)}" target="_blank" rel="noopener">Open in Outlook</a>` : ""}</div>
+        <div class="sub" style="white-space:pre-wrap;max-height:160px;overflow:auto">${esc(m.text || "")}</div></div>`).join("") : '<div class="sub">No emails found.</div>';
+    inner = `${aiBox}<div style="display:flex;flex-direction:column;gap:8px"><b>Last ${D.messages.length} email${D.messages.length === 1 ? "" : "s"}, newest first</b>${list}</div>`;
+  }
+  return `<tr><td colspan="${cols}" style="background:var(--sunk)"><div style="display:flex;flex-direction:column;gap:12px;max-width:860px">${inner}<div class="actions"><button class="btn sm" data-chist="${esc(r.email)}">Close</button></div></div></td></tr>`;
+}
+async function loadHist(refresh) {
+  const H = ui.camp?.hist; if (!H) return;
+  H.data = null; H.error = null; renderAll();
+  try { const d = await api(`/api/campaigns/${ui.campId}/history?email=${encodeURIComponent(H.email)}${refresh ? "&refresh=1" : ""}`); if (ui.camp?.hist === H) H.data = d; }
+  catch (e) { if (ui.camp?.hist === H) H.error = e.message; }
+  renderAll();
 }
 function editBtn(r) {
   return r.seq.editing ? `<button class="btn sm primary" data-cedit="${r.seq.id}" data-email="${esc(r.email)}">Continue editing</button><button class="btn sm" data-cresume="${r.seq.id}">Resume, no changes</button>`
@@ -777,7 +807,7 @@ async function renderCampaign() {
       <thead><tr><th><input type="checkbox" data-cselall aria-label="Select all shown" ${shown.length && shown.every((r) => C.sel.has(r.email)) ? "checked" : ""}></th><th>Contact</th><th>Entity and openings</th><th>Before you approve</th><th>Emails to send</th><th></th></tr></thead><tbody>
       ${shown.map((r) => `<tr><td><input type="checkbox" data-csel="${esc(r.email)}" aria-label="Select ${esc(r.name || r.email)}" ${C.sel.has(r.email) ? "checked" : ""}></td><td>${campWho(r)}</td><td>${campWhere(r)}</td><td>${campChecks(r)}</td>
         <td><select data-crowsteps="${esc(r.email)}" aria-label="Emails to send to ${esc(r.name || r.email)}" style="width:100%;padding:5px 8px;font-size:12.5px">${stepOpts((C.rowSteps || {})[r.email] || camp.settings.defaultSteps)}</select></td>
-        <td><div class="actions" style="flex-direction:column;align-items:stretch"><button class="btn sm" data-cprev="${esc(r.email)}" data-step="0">Preview email</button><button class="btn sm" data-copen="${r.employerId}">Open client</button></div></td></tr>${campPreviewRow(r, 6)}`).join("")}</tbody></table></div>
+        <td><div class="actions" style="flex-direction:column;align-items:stretch"><button class="btn sm" data-cprev="${esc(r.email)}" data-step="0">Preview email</button><button class="btn sm" data-copen="${r.employerId}">Open client</button></div></td></tr>${campPreviewRow(r, 6)}${campHistRow(r, 6)}`).join("")}</tbody></table></div>
       ${rows.length > C.lim ? `<div class="cb" style="text-align:center"><button class="btn sm" data-cact="more">Show 50 more of ${rows.length - C.lim}</button></div>` : ""}`
       : `<div class="empty">${qq ? "Nobody matches that search." : "Nobody left to review."}</div>`}</section>`;
   } else if (C.tab === "followup") {
@@ -785,14 +815,14 @@ async function renderCampaign() {
       ${rows.length ? `<div class="tablewrap"><table class="ctable"><colgroup><col style="width:38px"><col style="width:24%"><col style="width:30%"><col><col style="width:150px"></colgroup>
       <thead><tr><th><input type="checkbox" data-fselall aria-label="Select all" ${rows.every((r) => C.fsel.has(r.seq.id)) ? "checked" : ""}></th><th>Contact</th><th>Entity</th><th>Before you approve</th><th></th></tr></thead><tbody>
       ${rows.map((r) => `<tr><td><input type="checkbox" data-fsel="${r.seq.id}" aria-label="Select ${esc(r.name || r.email)}" ${C.fsel.has(r.seq.id) ? "checked" : ""}></td><td>${campWho(r)}<div class="sub">Follow-up ${r.seq.step} due · last email ${fmtShort(r.seq.lastSent)}</div>${seqStepsSelect(r)}</td><td>${campWhere(r)}</td><td>${campChecks(r)}</td>
-        <td><div class="actions" style="flex-direction:column;align-items:stretch"><button class="btn sm" data-cprev="${esc(r.email)}" data-step="${r.seq.step}">Preview follow-up</button>${editBtn(r)}<button class="btn sm danger" data-cstop="${r.seq.id}">Stop</button></div></td></tr>${campPreviewRow(r, 5)}`).join("")}</tbody></table></div>` : '<div class="empty">No follow-ups waiting for you.</div>'}</section>`;
+        <td><div class="actions" style="flex-direction:column;align-items:stretch"><button class="btn sm" data-cprev="${esc(r.email)}" data-step="${r.seq.step}">Preview follow-up</button>${editBtn(r)}<button class="btn sm danger" data-cstop="${r.seq.id}">Stop</button></div></td></tr>${campPreviewRow(r, 5)}${campHistRow(r, 5)}`).join("")}</tbody></table></div>` : '<div class="empty">No follow-ups waiting for you.</div>'}</section>`;
   } else if (C.tab === "pm") {
     body = `<section class="card"><div class="ch"><h2>Emailed by PracticeMatch · ${rows.length}</h2>${searchBox}</div><div class="cb sub" style="padding-top:0">These people already got a PracticeMatch outreach email, so they finish that sequence instead of getting the Competition emails.</div>${rows.length ? `<div class="tablewrap"><table class="ctable"><colgroup><col style="width:26%"><col style="width:32%"><col><col style="width:140px"></colgroup><tbody>
       ${rows.map((r) => `<tr><td>${campWho(r)}</td><td>${campWhere(r)}</td><td class="sm">PracticeMatch email sent ${fmtShort(r.appEmailed.at)}${r.appEmailed.n > 1 ? ` · ${r.appEmailed.n} emails` : ""}${r.replied ? `<div><span class="pill ${CAT_PILL[r.replied.category] || "p-info"}">${esc(CAT_LABEL[r.replied.category] || "Replied")}</span></div>` : ""}</td><td><button class="btn sm" data-copen="${r.employerId}">Open client</button></td></tr>`).join("")}</tbody></table></div>` : '<div class="empty">Nobody here.</div>'}</section>`;
   } else if (["queued", "sequence", "done"].includes(C.tab)) {
     body = `<section class="card"><div class="ch"><h2>${CSTAGES.find((x) => x[0] === C.tab)[1]} · ${rows.length}</h2>${searchBox}</div>${rows.length ? `<div class="tablewrap"><table class="ctable"><colgroup><col style="width:24%"><col style="width:28%"><col><col style="width:185px"></colgroup><tbody>
       ${rows.map((r) => `<tr><td>${campWho(r)}</td><td>${campWhere(r)}</td><td class="sm">${r.seq.status === "active" ? (r.seq.editing ? `<span class="pill p-warn">Paused while you edit</span> ` : "") + (r.seq.step === 0 ? `Initial email approved, waiting to send` : `Follow-up ${r.seq.step} on ${fmtShort(r.seq.nextAt)}${r.seq.approvedStep >= r.seq.step ? " (approved)" : " (needs your OK when due)"}`) : esc(r.seq.stopReason || r.seq.status)}${r.seq.lastSent ? `<div class="sub">Last email ${fmtShort(r.seq.lastSent)}</div>` : ""}${r.replied ? `<div><span class="pill ${CAT_PILL[r.replied.category] || "p-info"}">${esc(CAT_LABEL[r.replied.category] || "Replied")}</span></div>` : ""}${r.seq.status === "active" || /as you chose|you chose/.test(r.seq.stopReason || "") ? seqStepsSelect(r) : ""}</td>
-        <td><div class="actions" style="flex-direction:column;align-items:stretch">${r.seq.status === "active" ? `${editBtn(r)}<button class="btn sm danger" data-cstop="${r.seq.id}">Stop</button>` : `<button class="btn sm" data-copen="${r.employerId}">Open</button>`}</div></td></tr>${campPreviewRow(r, 4)}`).join("")}</tbody></table></div>` : '<div class="empty">Nobody here yet.</div>'}</section>`;
+        <td><div class="actions" style="flex-direction:column;align-items:stretch">${r.seq.status === "active" ? `${editBtn(r)}<button class="btn sm danger" data-cstop="${r.seq.id}">Stop</button>` : `<button class="btn sm" data-copen="${r.employerId}">Open</button>`}</div></td></tr>${campPreviewRow(r, 4)}${campHistRow(r, 4)}`).join("")}</tbody></table></div>` : '<div class="empty">Nobody here yet.</div>'}</section>`;
   } else if (C.tab === "skipped") {
     body = `<section class="card"><div class="ch"><h2>Skipped · ${rows.length}</h2>${searchBox}</div>${rows.length ? `<div class="tablewrap"><table class="ctable"><tbody>${rows.map((r) => `<tr><td>${campWho(r)}</td><td>${campWhere(r)}</td><td class="sm">${esc(r.decisionNote || "")}</td><td style="width:140px"><button class="btn sm" data-cunskip="${esc(r.email)}">Move back to review</button></td></tr>`).join("")}</tbody></table></div>` : '<div class="empty">Nobody skipped.</div>'}</section>`;
   } else if (C.tab === "nocontact") {
@@ -842,6 +872,9 @@ async function campaignClick(t) {
   const pv = t.closest("[data-cprev]");
   if (pv) { const step = Number(pv.dataset.step); if (C.preview?.email === pv.dataset.cprev && C.preview.step === step && !pv.closest(".tabs")) C.preview = null; else C.preview = { email: pv.dataset.cprev, step, data: null }; renderAll(); return true; }
   const tp = t.closest("[data-ctpl]"); if (tp) { C.tpl = tp.dataset.ctpl; renderAll(); return true; }
+  const hi = t.closest("[data-chist]");
+  if (hi) { const e = hi.dataset.chist; if (C.hist?.email === e) { C.hist = null; renderAll(); } else { C.hist = { email: e }; loadHist(false); } return true; }
+  const hr = t.closest("[data-chistre]"); if (hr && C.hist) { loadHist(true); return true; }
   const bs = t.closest("[data-cbulkstep]");
   if (bs && C.bulk) { C.bulk.step = Number(bs.dataset.cbulkstep); loadBulkDraft(); return true; }
   const ed = t.closest("[data-cedit]");

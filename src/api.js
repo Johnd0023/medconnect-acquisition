@@ -251,6 +251,12 @@ export const routes = {
     const left = emails.length - batch.length;
     return { ok: true, message: `Checked ${batch.length - errors} in Outlook: ${found} with earlier emails.${left > 0 ? ` ${left} more to check: click again.` : ''}` };
   },
+  'GET /api/campaigns/:id/history': async ({ params, query }) => {
+    const camp = await campaigns.getCampaign(params.id);
+    const email = String(query.email || '').toLowerCase();
+    if (!email) throw httpError(400, 'Which email?');
+    return campaigns.emailHistory(camp.id, email, { refresh: query.refresh === '1' });
+  },
   'GET /api/campaigns/:id/preview': async ({ params, query }) => {
     const camp = await campaigns.getCampaign(params.id);
     const email = String(query.email || '').toLowerCase();
