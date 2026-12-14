@@ -273,6 +273,19 @@ export const routes = {
     await campaigns.saveDraft(Number(params.id), String(body.email), Number(body.step) || 0, body);
     return { ok: true, message: 'Saved for this person.' };
   },
+  // One email for many people at once (the To review selection). {{first_name}} still fills in per person.
+  'PUT /api/campaigns/:id/drafts': async ({ params, body }) => {
+    const emails = [...new Set((body.emails || []).map((e) => String(e).toLowerCase()).filter(Boolean))];
+    if (!emails.length) throw httpError(400, 'Select at least one person.');
+    const step = Math.max(0, Math.min(2, Number(body.step) || 0));
+    if (body.reset) {
+      for (const e of emails) await campaigns.saveDraft(Number(params.id), e, step, null);
+      return { ok: true, message: `Back to the campaign template for ${emails.length} ${emails.length === 1 ? 'person' : 'people'}.` };
+    }
+    if (!String(body.body || '').trim()) throw httpError(400, 'The email is empty.');
+    for (const e of emails) await campaigns.saveDraft(Number(params.id), e, step, body);
+    return { ok: true, message: `Saved for ${emails.length} ${emails.length === 1 ? 'person' : 'people'}.` };
+  },
   'DELETE /api/campaigns/:id/draft': async ({ params, body }) => {
     await campaigns.saveDraft(Number(params.id), String(body.email), Number(body.step) || 0, null);
     return { ok: true, message: 'Back to the campaign template.' };

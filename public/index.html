@@ -710,6 +710,31 @@ function campWhere(r) {
   const ops = r.openings.slice(0, 3).map((o) => `<div class="sm">${esc([o.specialty, o.role].filter(Boolean).join(" "))} · ${esc([o.city, o.state].filter(Boolean).join(", "))} · ${fmtShort(o.postedAt)}${o.code ? ` · <span class="mono">${esc(o.code)}</span>` : ""}</div>`).join("");
   return `<b>${esc(r.entity)}</b>${r.matchedAs && r.matchedAs !== r.entity ? `<div class="sub">${esc(r.matchedAs)}</div>` : ""}${ops || '<div class="sub">No open posting on file</div>'}${r.otherEntities.length ? `<div class="sub">Also posting for ${esc([...new Set(r.otherEntities)].join(", "))}</div>` : ""}`;
 }
+function bulkEditor(allRows) {
+  const B = ui.camp?.bulk; if (!B) return "";
+  if (ui.camp.sel.size) B.emails = [...ui.camp.sel];
+  const picked = allRows.filter((r) => B.emails.includes(r.email));
+  const entities = [...new Set(picked.map((r) => r.entity))];
+  const steps = [0, 1, 2].map((s) => `<button class="tab" data-cbulkstep="${s}" aria-pressed="${B.step === s}">${s === 0 ? "Initial email" : "Follow-up " + s}</button>`).join("");
+  const inner = B.loading ? '<div class="sub">Loading…</div>' : `
+      <div class="field"><label for="cb-subj">Subject${B.step > 0 ? " (follow-ups reply in the same thread)" : ""}</label><input type="text" id="cb-subj" value="${esc(B.subject || "")}"></div>
+      <div class="field"><label for="cb-body">Email</label><textarea id="cb-body" class="prose" style="min-height:300px">${esc(B.body || "")}</textarea><span class="hint">Starts from ${esc(picked[0]?.name || B.emails[0])}'s email. {{first_name}} fills in for each person. Your signature and P.S. are added automatically.</span></div>
+      ${entities.length > 1 ? `<div><span class="pill p-warn">Your selection covers ${entities.length} entities (${esc(entities.slice(0, 4).join(", "))}${entities.length > 4 ? "…" : ""}). Everyone gets this exact wording, entity names included.</span></div>` : ""}
+      <div class="actions"><button class="btn sm primary" data-cact="bulkSave">Save for all ${B.emails.length}</button><button class="btn sm" data-cact="bulkReset">Use the campaign template for all ${B.emails.length}</button><button class="btn sm" data-cact="bulkClose">Close</button></div>`;
+  return `<div class="cb" style="background:var(--sunk);border-top:1px solid var(--line,rgba(255,255,255,.08))"><div style="display:flex;flex-direction:column;gap:10px;max-width:760px"><b>Edit email for ${B.emails.length} selected ${B.emails.length === 1 ? "person" : "people"}</b><div class="tabs">${steps}</div>${inner}</div></div>`;
+}
+document.addEventListener("input", (e) => {
+  const B = ui.camp?.bulk; if (!B) return;
+  if (e.target.id === "cb-subj") B.subject = e.target.value;
+  if (e.target.id === "cb-body") B.body = e.target.value;
+});
+async function loadBulkDraft() {
+  const B = ui.camp?.bulk; if (!B) return;
+  B.loading = true; renderAll();
+  try { const r = await api(`/api/campaigns/${ui.campId}/preview?email=${encodeURIComponent(B.emails[0])}&step=${B.step}`); B.subject = r.draft.subject; B.body = r.draft.body; }
+  catch (e) { toast(e.message, true); ui.camp.bulk = null; }
+  if (ui.camp?.bulk) ui.camp.bulk.loading = false; renderAll();
+}
 function campPreviewRow(r, cols) {
   const P = ui.camp.preview;
   if (!P || P.email !== r.email) return "";
@@ -747,7 +772,7 @@ async function renderCampaign() {
   const searchBox = `<input type="text" id="campq" placeholder="Search name, email, entity or specialty" value="${esc(C.q)}" style="max-width:320px">`;
   if (C.tab === "review") {
     const shown = rows.slice(0, C.lim);
-    body = `<section class="card"><div class="ch" style="flex-wrap:wrap;gap:8px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn primary" data-cact="approve" id="camp-approve" ${C.sel.size ? "" : "disabled"}>Approve selected (${C.sel.size})</button><button class="btn" data-cact="skip" ${C.sel.size ? "" : "disabled"} id="camp-skip">Skip selected</button><button class="btn" data-cact="checkSel" ${C.sel.size ? "" : "disabled"} id="camp-check">Check Outlook for selected</button></div>${searchBox}</div>
+    body = `<section class="card"><div class="ch" style="flex-wrap:wrap;gap:8px"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn primary" data-cact="approve" id="camp-approve" ${C.sel.size ? "" : "disabled"}>Approve selected (${C.sel.size})</button><button class="btn" data-cact="skip" ${C.sel.size ? "" : "disabled"} id="camp-skip">Skip selected</button><button class="btn" data-cact="checkSel" ${C.sel.size ? "" : "disabled"} id="camp-check">Check Outlook for selected</button><button class="btn" data-cact="bulkEdit" ${C.sel.size ? "" : "disabled"}>Edit email for selected (${C.sel.size})</button></div>${searchBox}</div>${bulkEditor(d.rows)}
       ${shown.length ? `<div class="tablewrap"><table class="ctable"><colgroup><col style="width:38px"><col style="width:22%"><col style="width:28%"><col><col style="width:175px"><col style="width:140px"></colgroup>
       <thead><tr><th><input type="checkbox" data-cselall aria-label="Select all shown" ${shown.length && shown.every((r) => C.sel.has(r.email)) ? "checked" : ""}></th><th>Contact</th><th>Entity and openings</th><th>Before you approve</th><th>Emails to send</th><th></th></tr></thead><tbody>
       ${shown.map((r) => `<tr><td><input type="checkbox" data-csel="${esc(r.email)}" aria-label="Select ${esc(r.name || r.email)}" ${C.sel.has(r.email) ? "checked" : ""}></td><td>${campWho(r)}</td><td>${campWhere(r)}</td><td>${campChecks(r)}</td>
@@ -817,6 +842,8 @@ async function campaignClick(t) {
   const pv = t.closest("[data-cprev]");
   if (pv) { const step = Number(pv.dataset.step); if (C.preview?.email === pv.dataset.cprev && C.preview.step === step && !pv.closest(".tabs")) C.preview = null; else C.preview = { email: pv.dataset.cprev, step, data: null }; renderAll(); return true; }
   const tp = t.closest("[data-ctpl]"); if (tp) { C.tpl = tp.dataset.ctpl; renderAll(); return true; }
+  const bs = t.closest("[data-cbulkstep]");
+  if (bs && C.bulk) { C.bulk.step = Number(bs.dataset.cbulkstep); loadBulkDraft(); return true; }
   const ed = t.closest("[data-cedit]");
   if (ed) {
     try { const r = await api(`/api/campaigns/${id}/editing`, { method: "POST", body: { seqId: Number(ed.dataset.cedit), on: true } }); C.preview = { email: ed.dataset.email, step: r.step, data: null, editing: true, seqId: Number(ed.dataset.cedit) }; toast(r.message); }
@@ -839,6 +866,22 @@ async function campaignClick(t) {
       a.disabled = true; await act(api(`/api/campaigns/${id}/approve`, { method: "POST", body: { emails: sel, stepsByEmail } })); C.sel.clear(); return true;
     }
     case "skip": { const note = prompt(`Skip ${sel.length}? Optional note (for example "Already talking with her"):`, ""); if (note === null) return true; await act(api(`/api/campaigns/${id}/skip`, { method: "POST", body: { emails: sel, note } })); C.sel.clear(); return true; }
+    case "bulkEdit": C.preview = null; C.bulk = { emails: sel, step: 0, subject: "", body: "" }; loadBulkDraft(); return true;
+    case "bulkClose": C.bulk = null; renderAll(); return true;
+    case "bulkSave": {
+      const B = C.bulk; if (!B) return true;
+      if (!confirm(`Save this ${B.step === 0 ? "initial email" : "follow-up " + B.step} for all ${B.emails.length} selected? It replaces any email you edited for one of them.`)) return true;
+      try { const r = await api(`/api/campaigns/${id}/drafts`, { method: "PUT", body: { emails: B.emails, step: B.step, subject: document.getElementById("cb-subj").value, body: document.getElementById("cb-body").value } }); toast(r.message); C.bulk = null; }
+      catch (e) { toast(e.message, true); }
+      renderAll(); return true;
+    }
+    case "bulkReset": {
+      const B = C.bulk; if (!B) return true;
+      if (!confirm(`Go back to the campaign template for all ${B.emails.length} selected?`)) return true;
+      try { const r = await api(`/api/campaigns/${id}/drafts`, { method: "PUT", body: { emails: B.emails, step: B.step, reset: true } }); toast(r.message); B.step = B.step; await loadBulkDraft(); }
+      catch (e) { toast(e.message, true); }
+      return true;
+    }
     case "checkSel": a.disabled = true; a.textContent = "Checking…"; await act(api(`/api/campaigns/${id}/checkOutlook`, { method: "POST", body: { emails: sel } })); return true;
     case "checkAll": a.disabled = true; a.textContent = "Checking Outlook…"; await act(api(`/api/campaigns/${id}/checkOutlook`, { method: "POST", body: {} })); return true;
     case "approveF": a.disabled = true; await act(api(`/api/campaigns/${id}/approveFollowUps`, { method: "POST", body: { seqIds: [...C.fsel] } })); C.fsel.clear(); return true;
