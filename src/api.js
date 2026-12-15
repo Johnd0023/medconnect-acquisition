@@ -14,7 +14,7 @@ import { pollReplies, referralFrom, optOutEmail } from './engine/replies.js';
 import { writeXlsx } from './xlsx.js';
 import * as campaigns from './engine/campaigns.js';
 import * as competition from './engine/competition.js';
-import { addContact, inferType } from './engine/ingest.js';
+import { addContact, inferType, repairSharedRecruiterOpenings } from './engine/ingest.js';
 import { runJob } from './scheduler.js';
 import { ingestToken, starter } from './collector.js';
 import * as outlook from './integrations/outlook.js';
@@ -306,6 +306,10 @@ export const routes = {
     const ctx = await loadContext();
     return { counts, employers: await Promise.all(rows.map((e) => employerRow(e, ctx))) };
   },
+
+  // Openings filed under the wrong employer by a shared outside recruiter: GET lists them, POST moves them.
+  'GET /api/admin/repair-openings': async () => repairSharedRecruiterOpenings({ apply: false }),
+  'POST /api/admin/repair-openings': async () => repairSharedRecruiterOpenings({ apply: true }),
 
   'GET /api/employers/:id': async ({ params }) => {
     const e = await one('SELECT * FROM employers WHERE id = $1', [params.id]);
