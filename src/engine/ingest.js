@@ -3,7 +3,6 @@
 import { q, one, logEvent } from '../db.js';
 import { normDomain, normName, emailDomain, isFreeMail, isRelay, nameFromEmail } from '../util.js';
 import { EMPLOYER_TYPES as T, knownProviders } from '../settings.js';
-import { domainRoot, requalify, loadContext } from './qualify.js';
 
 const SRC_LABEL = { PM: 'PracticeMatch', Lusha: 'Lusha', Referral: 'a referral', Manual: 'manual entry' };
 
@@ -105,37 +104,19 @@ export async function addContact(employerId, c, source) {
   return { contact, isNew: true };
 }
 
-/**
- * Is a listing really for this employer? A posting contact can be an outside group that recruits for several
- * hospitals (an ER group such as IES posts jobs for OakBend and for CHI St. Luke's), so a shared contact address
- * only means the same client when the listing names that employer, points to its website, or the address is the
- * employer's own (an in-house recruiter).
- */
-export function listingBelongsTo(emp, { employer: listingName, domain: listingDomain }, email) {
-  const a = normName(listingName); const b = emp.norm_name || normName(emp.name);
-  if (a && b && (a === b || (Math.min(a.length, b.length) >= 8 && (` ${a} `.includes(` ${b} `) || ` ${b} `.includes(` ${a} `))))) return true;
-  const empRoot = domainRoot(emp.domain);
-  const listRoot = domainRoot(listingDomain);
-  if (listRoot) return !!empRoot && listRoot === empRoot;
-  const mailRoot = email && !isRelay(email) && !isFreeMail(email) ? domainRoot(emailDomain(email)) : null;
-  return !!mailRoot && !!empRoot && mailRoot === empRoot;
-}
-
 /** Ingest one normalized PracticeMatch listing.
  *  A posting contact already on file means the same client: the job is consolidated under that contact's employer,
  *  so a recruiter with many open jobs is one prospect and gets one sequence. */
 export async function ingestListing(row) {
   const email = (row.contactEmail || '').trim().toLowerCase() || null;
-  let employer = null; let isNew = false; let sharedRecruiter = false;
+  let employer = null; let isNew = false;
   if (email && !isRelay(email)) {
     // Same recruiter address = same client. (PracticeMatch forwarding addresses are shared, so not those.)
     const known = await one('SELECT e.* FROM contacts c JOIN employers e ON e.id = c.employer_id WHERE lower(c.email) = $1 ORDER BY c.id LIMIT 1', [email]);
-    if (known && listingBelongsTo(known, row, email)) employer = known;
-    else if (known) sharedRecruiter = true;
+    if (known) employer = known;
   }
   if (!employer) {
-    // An outside recruiter's address says nothing about which hospital this is, so never use it as the employer's website.
-    const domain = row.domain || (email && !sharedRecruiter && !isRelay(email) && !isFreeMail(email) ? emailDomain(email) : null);
+    const domain = row.domain || (email && !isRelay(email) && !isFreeMail(email) ? emailDomain(email) : null);
     const r = await upsertEmployer({ name: row.employer, domain, city: row.city, state: row.state, source: 'PM' });
     employer = r.employer; isNew = r.isNew;
     // A PracticeMatch in-house posting is itself evidence of a provider employer.
@@ -143,7 +124,7 @@ export async function ingestListing(row) {
   } else if (!employer.sources.includes('PM')) {
     await q(`UPDATE employers SET sources = array_append(sources, 'PM') WHERE id = $1`, [employer.id]);
   }
-  const existing = await one(`SELECT id, employer_id FROM openings WHERE source = 'PM' AND external_id = $1`, [row.listingId]);
+  const existing = await one(`SELECT id FROM openings WHERE source = 'PM' AND external_id = $1`, [row.listingId]);
   let newOpening = false;
   if (existing) {
     await q('UPDATE openings SET last_seen = now(), active = true WHERE id = $1', [existing.id]);
@@ -178,39 +159,4 @@ export async function ingestLushaContact(c) {
   });
   const r = await addContact(employer.id, c, 'Lusha');
   return { employerId: employer.id, isNew, newContact: r.isNew };
-}
-
-/**
- * Repair: PracticeMatch openings filed under the wrong employer because an outside recruiter's address was shared
- * (see listingBelongsTo). Without apply it only lists what would move. With apply it moves each opening to its own
- * employer (found or created from the listing), then re-checks both employers (protection, score, queue).
- */
-export async function repairSharedRecruiterOpenings({ apply = false } = {}) {
-  const rows = await q(`SELECT o.id, o.employer_id, o.title, o.city, o.state, o.contact_email, o.raw, e.name AS emp_name, e.norm_name, e.domain
-                          FROM openings o JOIN employers e ON e.id = o.employer_id
-                         WHERE o.source = 'PM' AND o.contact_email IS NOT NULL ORDER BY o.employer_id, o.id`);
-  const moves = [];
-  for (const o of rows) {
-    const raw = o.raw || {};
-    if (!raw.employer || isRelay(o.contact_email)) continue;
-    const emp = { name: o.emp_name, norm_name: o.norm_name, domain: o.domain };
-    if (listingBelongsTo(emp, { employer: raw.employer, domain: raw.domain }, o.contact_email)) continue;
-    moves.push({ openingId: o.id, title: o.title, listingEmployer: raw.employer, city: o.city, state: o.state, fromId: o.employer_id, from: o.emp_name });
-  }
-  if (!apply) return { apply: false, moves };
-  const touched = new Set();
-  for (const m of moves) {
-    const raw = (await one('SELECT raw FROM openings WHERE id = $1', [m.openingId])).raw || {};
-    const { employer } = await upsertEmployer({ name: raw.employer, domain: raw.domain || null, city: m.city, state: m.state, source: 'PM' });
-    if (employer.id === m.fromId) continue;
-    if (employer.type === T.UNKNOWN) await q(`UPDATE employers SET type = $2 WHERE id = $1`, [employer.id, T.PG]);
-    await q('UPDATE openings SET employer_id = $2 WHERE id = $1', [m.openingId, employer.id]);
-    await logEvent(m.fromId, `Moved opening "${m.title}" to ${employer.name}: it was filed here only because the same outside recruiter posted it`);
-    await logEvent(employer.id, `Opening "${m.title}" moved here from ${m.from} (same outside recruiter, different hospital)`);
-    m.toId = employer.id; m.to = employer.name;
-    touched.add(m.fromId); touched.add(employer.id);
-  }
-  const ctx = await loadContext();
-  for (const id of touched) await requalify(id, ctx);
-  return { apply: true, moves };
 }
