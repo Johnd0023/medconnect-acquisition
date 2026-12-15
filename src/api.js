@@ -8,7 +8,7 @@ import { engagement } from './tracking.js';
 import { runHealthCheck, healthHistory } from './health.js';
 import { listContacts, updateContact, createContact, exportContacts, STATUSES } from './contacts.js';
 import { brochureFor, brochureMeta, publicUrl, saveBrochure, deleteBrochure } from './brochure.js';
-import { enroll, readyIds, stopSequence, stopSequenceById, resumeSequence, sendState, sendTick, clearSendBlock } from './engine/outreach.js';
+import { enroll, manualEnroll, readyIds, stopSequence, stopSequenceById, resumeSequence, sendState, sendTick, clearSendBlock } from './engine/outreach.js';
 import { runDiscovery, importListings, lushaFillContacts, resolveIndustries, runPracticeMatchScan } from './engine/discovery.js';
 import { pollReplies, referralFrom, optOutEmail } from './engine/replies.js';
 import { writeXlsx } from './xlsx.js';
@@ -305,6 +305,12 @@ export const routes = {
     const counts = Object.fromEntries((await q('SELECT bucket, count(*) AS n FROM employers GROUP BY bucket')).map((r) => [r.bucket, Number(r.n)]));
     const ctx = await loadContext();
     return { counts, employers: await Promise.all(rows.map((e) => employerRow(e, ctx))) };
+  },
+
+  // Owner's manual enroll of one contact the app blocks as a protected-client match.
+  'POST /api/employers/:id/contacts/:cid/manual-enroll': async ({ params }) => {
+    const c = await manualEnroll(Number(params.id), Number(params.cid));
+    return { ok: true, message: `Manually enrolled. First email to ${c.email} goes out in the next send window.` };
   },
 
   'GET /api/employers/:id': async ({ params }) => {

@@ -376,3 +376,6 @@ CREATE TABLE IF NOT EXISTS competitor_jobs (
 CREATE INDEX IF NOT EXISTS competitor_jobs_client_ix ON competitor_jobs (client_id);
 CREATE INDEX IF NOT EXISTS competitor_jobs_key_ix ON competitor_jobs (competitor_id, match_key)
 ;
+
+-- Owner's manual enroll: this contact may be emailed even though the employer matches a protected client.
+ALTER TABLE contacts ADD COLUMN IF NOT EXISTS manual_override_at timestamptz;

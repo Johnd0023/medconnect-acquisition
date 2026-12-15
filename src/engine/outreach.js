@@ -42,6 +42,29 @@ export async function readyIds({ minScore = 0 } = {}) {
   return q(`SELECT id FROM employers WHERE bucket = 'ready' AND coalesce(score, 0) >= $1 AND ${notRestricted(s)} ORDER BY score DESC NULLS LAST`, [minScore]);
 }
 
+/**
+ * Owner's manual enroll of one contact, for an employer the app blocks as a protected-client match.
+ * Only the protected-client check is set aside, and only for this contact; opt-outs, bounces, PracticeMatch
+ * addresses and "already in a sequence" still apply.
+ */
+export async function manualEnroll(employerId, contactId) {
+  const ctx = await loadContext();
+  const r = await requalify(employerId, ctx);
+  if (!r) throw new Error('Employer not found');
+  const c = r.contacts.find((x) => x.id === Number(contactId));
+  if (!c) throw new Error('Contact not found');
+  if (!c.email) throw new Error('This contact has no email address');
+  if (isRelay(c.email)) throw new Error('PracticeMatch forwarding addresses are never emailed');
+  if (c.bad || ctx.suppressedEmails.has(c.email.toLowerCase())) throw new Error('This contact opted out, bounced or was marked wrong');
+  const running = await one(`SELECT 1 FROM sequences WHERE status IN ('active', 'paused') AND (contact_id = $1 OR $1 = ANY(cc_contact_ids))`, [c.id]);
+  if (running) throw new Error('Already in a sequence');
+  const guard = protectedRecipientMatch({ employer: r.employer, contacts: r.contacts, openings: r.openings }, ctx);
+  await q('UPDATE contacts SET manual_override_at = now() WHERE id = $1', [c.id]);
+  await q(`INSERT INTO sequences (employer_id, contact_id, step, next_at, status) VALUES ($1, $2, 0, now(), 'active')`, [employerId, c.id]);
+  await logEvent(employerId, `Manually enrolled by owner → ${c.full_name || c.email}${guard ? ` (app had blocked it as protected client "${guard}")` : ''}`);
+  return c;
+}
+
 export async function enroll(employerId, { by = 'owner' } = {}) {
   const ctx = await loadContext();
   const r = await requalify(employerId, ctx);
@@ -199,7 +222,10 @@ export async function sendTick({ force = false } = {}) {
   const ctx = await loadContext();
   const r = await requalify(seq.employer_id, ctx);
   const emp = r.employer;
-  if (['protected', 'excluded', 'suppressed'].includes(r.status)) {
+  // The owner manually enrolled this contact: the protected-client block is set aside for them only.
+  const seqContacts = [seq.contact_id, ...(seq.cc_contact_ids || [])].map((id) => r.contacts.find((c) => c.id === id)).filter(Boolean);
+  const ownerOverride = seqContacts.length > 0 && seqContacts.every((c) => c.manual_override_at);
+  if (['protected', 'excluded', 'suppressed'].includes(r.status) && !(r.status === 'protected' && ownerOverride)) {
     if (r.status === 'protected') await logEvent(emp.id, `Email BLOCKED: ${r.reasons[0] || 'protected client'}`);
     await stopSequence(emp.id, r.status === 'protected' ? `Blocked before sending: ${r.reasons[0] || 'protected client'}` : `Employer is now ${r.status}`);
     return { sent: false, reason: r.status === 'protected' ? 'Blocked: protected client' : 'stopped' };
@@ -219,7 +245,7 @@ export async function sendTick({ force = false } = {}) {
   // Uses a freshly loaded protected list and every posting behind this contact.
   const guardCtx = await loadContext();
   const guard = protectedRecipientMatch({ employer: emp, contacts: recipients.concat(r.contacts), openings: r.openings }, guardCtx);
-  if (guard) {
+  if (guard && !ownerOverride) {
     await logEvent(emp.id, `Email to ${contact.email} BLOCKED: matches protected client "${guard}"`);
     await stopSequence(emp.id, `Blocked before sending: protected client "${guard}"`);
     return { sent: false, reason: `Blocked: protected client ${guard}` };
