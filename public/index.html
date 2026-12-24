@@ -285,7 +285,7 @@ async function renderNav() {
   const o = ui.overview;
   const v = view();
   const c = o?.counts || {};
-  const badge = o ? { today: o.fresh.length, queue: (c.ready || 0) + (c.review || 0) + (c.contact || 0), outreach: o.send.due, responses: o.totals.unhandled, contacts: o.totals.contacts, optouts: o.totals.optouts, campaign: o.totals.campaign, competition: o.totals.competition, compout: o.totals.compout } : {};
+  const badge = o ? { today: o.freshCount ?? (o.fresh || []).length, queue: (c.ready || 0) + (c.review || 0) + (c.contact || 0), outreach: o.send.due, responses: o.totals.unhandled, contacts: o.totals.contacts, optouts: o.totals.optouts, campaign: o.totals.campaign, competition: o.totals.competition, compout: o.totals.compout } : {};
   document.getElementById("nav").innerHTML = VIEWS.map(([k, l]) => `<a href="#${k}"${v === k ? ' aria-current="page"' : ""}><span>${l}</span>${badge[k] !== undefined ? `<span class="count">${badge[k]}</span>` : ""}</a>`).join("");
   if (!o) return;
   const s = o.send;
@@ -1209,7 +1209,7 @@ async function competitionClick(t) {
 async function renderAll() {
   try {
     const pre = view() === "campaign" ? api("/api/campaigns/commonspirit").catch(() => null) : view() === "compout" ? api("/api/campaigns/competition").catch(() => null) : null;
-    ui.overview = await api("/api/overview");
+    ui.overview = await api(view() === "today" ? "/api/overview?fresh=1" : "/api/overview");
     ui.campPre = pre;
     await renderNav();
     const v = view();

@@ -103,6 +103,7 @@ DROP INDEX IF EXISTS sequences_one_open_per_employer;
 ALTER TABLE sequences ADD COLUMN IF NOT EXISTS cc_contact_ids int[] NOT NULL DEFAULT '{}';
 CREATE UNIQUE INDEX IF NOT EXISTS sequences_one_active_per_contact ON sequences (contact_id) WHERE status = 'active';
 CREATE INDEX IF NOT EXISTS sequences_due_ix ON sequences (next_at) WHERE status = 'active';
+CREATE INDEX IF NOT EXISTS sequences_employer_ix ON sequences (employer_id, started_at DESC);
 
 CREATE TABLE IF NOT EXISTS messages (
   id                  serial PRIMARY KEY,

@@ -24,25 +24,39 @@ import { normName, normDomain, startOfBusinessDay, zoned } from './util.js';
 
 const today = () => startOfBusinessDay();
 
-async function employerRow(e, ctx) {
-  const [openings, contacts] = await Promise.all([
-    q('SELECT * FROM openings WHERE employer_id = $1 AND active ORDER BY posted_at DESC NULLS LAST', [e.id]),
-    q('SELECT * FROM contacts WHERE employer_id = $1', [e.id]),
+/** Build list rows for many employers with 3 queries total (not 4 per employer). */
+async function employerRows(list, ctx) {
+  if (!list.length) return [];
+  const ids = list.map((e) => e.id);
+  const [openingsAll, contactsAll, seqs] = await Promise.all([
+    q('SELECT * FROM openings WHERE employer_id = ANY($1::int[]) ORDER BY id', [ids]),
+    q('SELECT * FROM contacts WHERE employer_id = ANY($1::int[]) ORDER BY id', [ids]),
+    q(`SELECT DISTINCT ON (s.employer_id) s.*, c.full_name AS contact_name, c.email AS contact_email
+         FROM sequences s JOIN contacts c ON c.id = s.contact_id
+        WHERE s.employer_id = ANY($1::int[])
+        ORDER BY s.employer_id, s.started_at DESC`, [ids]),
   ]);
-  const openingsAll = await q('SELECT * FROM openings WHERE employer_id = $1', [e.id]);
-  const sel = selectedContacts(e, contacts, openingsAll, ctx);
-  const chosen = sel[0] || null;
-  const seq = await one(`SELECT s.*, c.full_name AS contact_name, c.email AS contact_email FROM sequences s JOIN contacts c ON c.id = s.contact_id
-                         WHERE s.employer_id = $1 ORDER BY s.started_at DESC LIMIT 1`, [e.id]);
-  return {
-    id: e.id, name: e.name, domain: e.domain, type: e.type, city: e.city, state: e.state, sources: e.sources,
-    status: e.status, bucket: e.bucket, score: e.score, reasons: e.reasons, decision: e.decision,
-    firstSeen: e.first_seen, lastSignal: e.last_signal,
-    openings: openings.map((o) => ({ specialty: o.specialty, role: o.role, postedAt: o.posted_at })),
-    openingCount: openings.length,
-    contact: chosen ? { id: chosen.id, name: chosen.full_name, title: chosen.title, email: chosen.email, more: Math.max(0, sel.length - 1) } : null,
-    sequence: seq ? { status: seq.status, step: seq.step, nextAt: seq.next_at, stopReason: seq.stop_reason, replied: seq.replied, contactName: seq.contact_name } : null,
-  };
+  const group = (rows) => { const m = new Map(); for (const r of rows) { if (!m.has(r.employer_id)) m.set(r.employer_id, []); m.get(r.employer_id).push(r); } return m; };
+  const opBy = group(openingsAll), ctBy = group(contactsAll);
+  const seqBy = new Map(seqs.map((x) => [x.employer_id, x]));
+  const postedDesc = (a, b) => (b.posted_at ? new Date(b.posted_at).getTime() : -Infinity) - (a.posted_at ? new Date(a.posted_at).getTime() : -Infinity);
+  return list.map((e) => {
+    const all = opBy.get(e.id) || [];
+    const openings = all.filter((o) => o.active).sort(postedDesc);
+    const contacts = ctBy.get(e.id) || [];
+    const sel = selectedContacts(e, contacts, all, ctx);
+    const chosen = sel[0] || null;
+    const seq = seqBy.get(e.id) || null;
+    return {
+      id: e.id, name: e.name, domain: e.domain, type: e.type, city: e.city, state: e.state, sources: e.sources,
+      status: e.status, bucket: e.bucket, score: e.score, reasons: e.reasons, decision: e.decision,
+      firstSeen: e.first_seen, lastSignal: e.last_signal,
+      openings: openings.map((o) => ({ specialty: o.specialty, role: o.role, postedAt: o.posted_at })),
+      openingCount: openings.length,
+      contact: chosen ? { id: chosen.id, name: chosen.full_name, title: chosen.title, email: chosen.email, more: Math.max(0, sel.length - 1) } : null,
+      sequence: seq ? { status: seq.status, step: seq.step, nextAt: seq.next_at, stopReason: seq.stop_reason, replied: seq.replied, contactName: seq.contact_name } : null,
+    };
+  });
 }
 
 async function lushaCreditsSummary() {
@@ -68,22 +82,31 @@ async function lushaCreditsSummary() {
 }
 
 export const routes = {
-  'GET /api/overview': async () => {
-    const s = await getSettings();
-    const ctxAll = await loadContext();
-    const counts = Object.fromEntries((await q('SELECT bucket, count(*) AS n FROM employers GROUP BY bucket')).map((r) => [r.bucket, Number(r.n)]));
-    const fresh = await q(`SELECT * FROM employers WHERE (first_seen >= $1 OR last_signal >= $1) AND bucket <> 'suppressed' ORDER BY score DESC NULLS LAST LIMIT 40`, [today()]);
-    const lastRun = await one(`SELECT * FROM job_runs WHERE job = 'discovery' ORDER BY started_at DESC LIMIT 1`);
-    const lastScan = await one(`SELECT * FROM job_runs WHERE job = 'pm-scan' ORDER BY started_at DESC LIMIT 1`);
-    const st = await sendState();
-    const due = Number((await one(`SELECT count(*) AS n FROM sequences WHERE status = 'active' AND next_at <= now() AND campaign_id IS NULL`)).n);
-    const totals = await one(`SELECT (SELECT count(*) FROM employers) AS employers, (SELECT count(*) FROM contacts) AS contacts,
+  // Sidebar badges + status on every screen; the 40-row "today" list only when the Today page asks (?fresh=1).
+  'GET /api/overview': async ({ query }) => {
+    const wantFresh = query.fresh === '1';
+    const [s, counts, freshRows, freshCountRow, lastRun, lastScan, st, dueRow, totals, campaign, compout, competitionRow, credits, ctxAll] = await Promise.all([
+      getSettings(),
+      q('SELECT bucket, count(*) AS n FROM employers GROUP BY bucket').then((rows) => Object.fromEntries(rows.map((r) => [r.bucket, Number(r.n)]))),
+      wantFresh ? q(`SELECT * FROM employers WHERE (first_seen >= $1 OR last_signal >= $1) AND bucket <> 'suppressed' ORDER BY score DESC NULLS LAST LIMIT 40`, [today()]) : Promise.resolve([]),
+      one(`SELECT least(count(*), 40) AS n FROM employers WHERE (first_seen >= $1 OR last_signal >= $1) AND bucket <> 'suppressed'`, [today()]),
+      one(`SELECT * FROM job_runs WHERE job = 'discovery' ORDER BY started_at DESC LIMIT 1`),
+      one(`SELECT * FROM job_runs WHERE job = 'pm-scan' ORDER BY started_at DESC LIMIT 1`),
+      sendState(),
+      one(`SELECT count(*) AS n FROM sequences WHERE status = 'active' AND next_at <= now() AND campaign_id IS NULL`),
+      one(`SELECT (SELECT count(*) FROM employers) AS employers, (SELECT count(*) FROM contacts) AS contacts,
       (SELECT count(*) FROM sequences WHERE status = 'active') AS active, (SELECT count(*) FROM replies) AS replies,
-      (SELECT count(*) FROM replies WHERE NOT handled) AS unhandled, 0 AS campaign, (SELECT count(*) FROM suppressions WHERE kind = 'email' AND reason = 'Opted out') AS optouts, (SELECT count(*) FROM tasks WHERE NOT done) AS tasks`);
+      (SELECT count(*) FROM replies WHERE NOT handled) AS unhandled, 0 AS campaign, (SELECT count(*) FROM suppressions WHERE kind = 'email' AND reason = 'Opted out') AS optouts, (SELECT count(*) FROM tasks WHERE NOT done) AS tasks`),
+      campaigns.pendingCount().catch(() => 0),
+      campaigns.competitionPending().catch(() => 0),
+      one(`SELECT count(DISTINCT c.id) AS n FROM competitor_clients c JOIN competitor_jobs j ON j.client_id = c.id AND j.active WHERE c.status = 'pending'`).catch(() => ({ n: 0 })),
+      lusha.creditsUsed(),
+      wantFresh ? loadContext() : Promise.resolve(null),
+    ]);
     return {
-      now: new Date(), timezone: cfg.timezone, counts, fresh: await Promise.all(fresh.map(async (e) => employerRow(e, ctxAll))),
-      lastRun, lastScan, send: { ...st, settings: undefined, due }, totals: { ...Object.fromEntries(Object.entries(totals).map(([k, v]) => [k, Number(v)])), campaign: await campaigns.pendingCount().catch(() => 0), compout: await campaigns.competitionPending().catch(() => 0), competition: Number((await one(`SELECT count(DISTINCT c.id) AS n FROM competitor_clients c JOIN competitor_jobs j ON j.client_id = c.id AND j.active WHERE c.status = 'pending'`).catch(() => ({ n: 0 }))).n) },
-      credits: await lusha.creditsUsed(), budget: s.lusha.monthlyCreditBudget,
+      now: new Date(), timezone: cfg.timezone, counts, freshCount: Number(freshCountRow.n), fresh: wantFresh ? await employerRows(freshRows, ctxAll) : null,
+      lastRun, lastScan, send: { ...st, settings: undefined, due: Number(dueRow.n) }, totals: { ...Object.fromEntries(Object.entries(totals).map(([k, v]) => [k, Number(v)])), campaign, compout, competition: Number(competitionRow.n) },
+      credits, budget: s.lusha.monthlyCreditBudget,
       mode: { supervised: s.supervised, paused: s.paused, dryRun: cfg.dryRun, threshold: s.threshold, autoEnroll: s.autoEnroll },
     };
   },
@@ -302,9 +325,9 @@ export const routes = {
     const search = (query.q || '').trim();
     const rows = await q(`SELECT * FROM employers WHERE bucket = $1 AND ($2 = '' OR name ILIKE '%' || $2 || '%' OR domain ILIKE '%' || $2 || '%')
                           ORDER BY last_signal DESC LIMIT 300`, [bucket, search]);
-    const counts = Object.fromEntries((await q('SELECT bucket, count(*) AS n FROM employers GROUP BY bucket')).map((r) => [r.bucket, Number(r.n)]));
-    const ctx = await loadContext();
-    return { counts, employers: await Promise.all(rows.map((e) => employerRow(e, ctx))) };
+    const [countRows, ctx] = await Promise.all([q('SELECT bucket, count(*) AS n FROM employers GROUP BY bucket'), loadContext()]);
+    const counts = Object.fromEntries(countRows.map((r) => [r.bucket, Number(r.n)]));
+    return { counts, employers: await employerRows(rows, ctx) };
   },
 
   // Owner's manual enroll of one contact the app blocks as a protected-client match.
